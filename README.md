@@ -1,6 +1,6 @@
 # MCP server starter
 
-A stateless Hono MCP server that one Udibo tenant offers **all of its
+A stateless Hono MCP server that one Udibo Identity tenant offers **all of its
 customers**. Each customer is an organization in your tenant; its members
 connect their own AI client, sign in to their organization, and the tools answer
 with that organization's notes and nobody else's: `team_notes` reads them and
