@@ -1,0 +1,17 @@
+# Local Postgres for this server. `docker compose up -d` starts it; then run
+# `deno task db:migrate` once to create the tables. DATABASE_URL in `.env`
+# already points here.
+services:
+  postgres:
+    image: postgres:18
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: mcp_server
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:
