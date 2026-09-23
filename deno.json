@@ -26,7 +26,7 @@
   "imports": {
     "@/": "./",
     "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@^1.29.0",
-    "@udibo/juniper": "jsr:@udibo/juniper@^0.15.0",
+    "@udibo/juniper": "jsr:@udibo/juniper@^0.16.0",
     "@udibo/oauth2": "jsr:@udibo/oauth2@^0.4.0",
     "@std/assert": "jsr:@std/assert@^1.0.19",
     "@std/async": "jsr:@std/async@^1.4.0",

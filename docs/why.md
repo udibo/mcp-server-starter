@@ -11,11 +11,11 @@ tenant's authorization server. Clients discover the authorization and token
 endpoints, then use the manually registered client ID. Dynamic registration is a
 separate product decision.
 
-The SDK sends `resource` on both authorization and token requests. Udibo
-currently issues the application's registered, fixed audience; that request
-parameter does not select or narrow issuance. Register a separate application
-for another resource. This starter demonstrates a single fixed audience, not
-general RFC 8707 resource selection.
+The SDK sends `resource` on both authorization and token requests. Udibo issues
+the application's registered, fixed audience; that request parameter does not
+select or narrow issuance. Register a separate application for another resource.
+This starter demonstrates a single fixed audience, not general RFC 8707 resource
+selection.
 
 `JwksTokenReader` validates the access token's signature, type, issuer, audience
 and expiry locally using the tenant's public JWKS. `HonoResourceServer` requires

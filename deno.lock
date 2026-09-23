@@ -24,7 +24,7 @@
     "jsr:@std/testing@^1.0.19": "1.0.20",
     "jsr:@std/testing@^1.0.20": "1.0.20",
     "jsr:@udibo/http-error@~0.11.1": "0.11.1",
-    "jsr:@udibo/juniper@0.15": "0.15.0",
+    "jsr:@udibo/juniper@0.16": "0.16.0",
     "jsr:@udibo/oauth2@0.4": "0.4.0",
     "npm:@babel/core@^7.29.7": "7.29.7",
     "npm:@modelcontextprotocol/sdk@^1.29.0": "1.30.0_zod@4.6.2",
@@ -134,8 +134,8 @@
         "jsr:@std/http"
       ]
     },
-    "@udibo/juniper@0.15.0": {
-      "integrity": "99830f4424874450c8325e6b5588b73e0e2a66c538bec49c3c60e1ba6d9dcfdf",
+    "@udibo/juniper@0.16.0": {
+      "integrity": "f80f08cbf31f189c0a22587b4af07766447e119a9382533872acb8a93f6e2849",
       "dependencies": [
         "jsr:@deno/esbuild-plugin",
         "jsr:@std/async@^1.5.0",
@@ -1883,7 +1883,7 @@
       "jsr:@std/async@^1.4.0",
       "jsr:@std/path@^1.1.5",
       "jsr:@std/testing@^1.0.19",
-      "jsr:@udibo/juniper@0.15",
+      "jsr:@udibo/juniper@0.16",
       "jsr:@udibo/oauth2@0.4",
       "npm:@modelcontextprotocol/sdk@^1.29.0",
       "npm:@types/pg@^8.23.1",
