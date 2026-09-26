@@ -2,22 +2,35 @@
   "tasks": {
     "db:generate": {
       "description": "Generates a migration from db/schema.ts into db/migrations. Pass a short snake_case name: deno task db:generate add_orders.",
-      "command": "deno run -A drizzle-kit generate --name"
+      "command": "deno run -A npm:drizzle-kit@0.31.10 generate --name"
     },
     "db:migrate": {
       "description": "Applies the committed migrations to DATABASE_URL.",
-      "command": "deno run -P=db --env-file ./db/migrate.ts"
+      "command": "deno run -P=db --env-file=.env --env-file=.env.local ./db/migrate.ts"
+    },
+    "db:seed": {
+      "description": "Writes the demo's example notes to DATABASE_URL. Delete it with db/seed.ts once you have a tenant.",
+      "command": "deno run -P=db --env-file=.env --env-file=.env.local ./db/seed.ts"
+    },
+    "demo": {
+      "description": "Runs this server against a stand-in Udibo Identity tenant, with example people, on a database of its own (<your database>_demo), and prints a curl per person. Needs only the Postgres from docker compose up -d. Pass --reset to start the demo database over. Delete it with demo.ts once you have a tenant.",
+      "command": "DENO_SERVE_ADDRESS=tcp:127.0.0.1:0 deno run -P=demo --env-file=.env --env-file=.env.local demo.ts"
     },
     "serve": {
-      "command": "deno run -P=serve --env-file main.ts"
+      "description": "Serves the MCP server with the settings in .env, overridden by .env.local.",
+      "command": "deno run -P=serve --env-file=.env --env-file=.env.local main.ts"
+    },
+    "serve:prod": {
+      "description": "Serves the MCP server with its configuration from the environment alone, as the Docker image does.",
+      "command": "deno run -P=serve main.ts"
     },
     "build": {
       "description": "Validates the native TypeScript entrypoint; this headless server has no browser bundle.",
       "command": "deno check main.ts"
     },
     "test": {
-      "description": "Runs this server's own tests against a fake tenant. Needs a Postgres at DATABASE_URL, which the tests create a throwaway database on: docker compose up -d. DENO_SERVE_ADDRESS is set so .env's development listener cannot pin the fake tenant to the port the dev server uses.",
-      "command": "DENO_SERVE_ADDRESS=tcp:127.0.0.1:0 deno test -P=test --env-file app.test.ts"
+      "description": "Runs this server's own tests against a stand-in tenant. Needs a Postgres at DATABASE_URL, which the tests create throwaway databases on: docker compose up -d. DENO_SERVE_ADDRESS is set so .env's development listener cannot pin the stand-in tenant to the port the dev server uses.",
+      "command": "DENO_SERVE_ADDRESS=tcp:127.0.0.1:0 deno test -P=test --env-file=.env --env-file=.env.local app.test.ts demo.test.ts"
     },
     "check": {
       "command": "deno check && deno lint && deno fmt --check"
@@ -26,21 +39,28 @@
   "imports": {
     "@/": "./",
     "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@^1.29.0",
-    "@udibo/juniper": "jsr:@udibo/juniper@^0.17.1",
-    "@udibo/oauth2": "jsr:@udibo/oauth2@^0.8.0",
     "@std/assert": "jsr:@std/assert@^1.0.19",
-    "@std/async": "jsr:@std/async@^1.4.0",
     "@std/testing": "jsr:@std/testing@^1.0.19",
     "hono": "npm:hono@^4.13.7",
     "zod": "npm:zod@^4.4.3",
     "drizzle-orm": "npm:drizzle-orm@^0.45.2",
-    "drizzle-kit": "npm:drizzle-kit@^0.31.10",
     "pg": "npm:pg@^8.23.0",
     "@types/pg": "npm:@types/pg@^8.23.1",
-    "@std/path": "jsr:@std/path@^1.1.5"
+    "@std/path": "jsr:@std/path@^1.1.5",
+    "@udibo/oauth2/hono/log": "jsr:@udibo/oauth2@^0.8.0/hono/log",
+    "@udibo/oauth2/hono/resource-server": "jsr:@udibo/oauth2@^0.8.0/hono/resource-server",
+    "@udibo/oauth2/server": "jsr:@udibo/oauth2@^0.8.0/server",
+    "@udibo/oauth2/server/authorization": "jsr:@udibo/oauth2@^0.8.0/server/authorization",
+    "@udibo/oauth2/server/resource": "jsr:@udibo/oauth2@^0.8.0/server/resource",
+    "@udibo/oauth2/testing": "jsr:@udibo/oauth2@^0.8.0/testing"
   },
   "permissions": {
     "db": {
+      "env": true,
+      "read": true,
+      "net": true
+    },
+    "demo": {
       "env": true,
       "read": true,
       "net": true
