@@ -27,7 +27,8 @@ releases the day they ship; the second keeps npm packages in a local
 `node_modules`. This repository's CI runs the same install, check, build and
 `deno task test` on every change.
 
-Then follow the [README](README.md) to point it at your tenant.
+Then try it with `deno task demo`, and follow the [README](README.md) to point
+it at your tenant.
 
 ## Rename
 
