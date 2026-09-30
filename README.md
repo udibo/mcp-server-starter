@@ -201,8 +201,10 @@ docker run -p 8010:8010 \
 ```
 
 `.dockerignore` keeps `.env` and `.env.local` out of the image, and the image
-runs `deno task serve:prod`, which reads no env file, so a value you forget to
-set fails the boot rather than falling back to a development default.
+runs `serve:prod`'s command, which reads no env file, so a value you forget to
+set fails the boot rather than falling back to a development default. The build
+caches every dependency, and the container starts with `--cached-only`, so it
+boots without network access to a package registry.
 
 ### With Deno Deploy
 
