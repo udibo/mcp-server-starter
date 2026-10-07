@@ -14,7 +14,7 @@
     "jsr:@std/path@^1.1.6": "1.1.6",
     "jsr:@std/testing@^1.0.19": "1.0.20",
     "jsr:@udibo/http-error@~0.11.1": "0.11.1",
-    "jsr:@udibo/oauth2@0.8": "0.8.0",
+    "jsr:@udibo/oauth2@~0.12.2": "0.12.2",
     "npm:@modelcontextprotocol/sdk@^1.29.0": "1.30.0_zod@4.6.2",
     "npm:@types/pg@^8.23.1": "8.23.1",
     "npm:drizzle-orm@~0.45.2": "0.45.2_@opentelemetry+api@1.9.1_@types+pg@8.23.1_pg@8.23.0",
@@ -77,8 +77,8 @@
         "jsr:@std/http"
       ]
     },
-    "@udibo/oauth2@0.8.0": {
-      "integrity": "8467ed507d7bb2318b1d719ed85350f0659df13a80171b07cbce810bf3d93d0f",
+    "@udibo/oauth2@0.12.2": {
+      "integrity": "1fe61bdb993994c489c7b57655832db10478c10ee2a3210d08223e64084249ad",
       "dependencies": [
         "jsr:@std/crypto",
         "jsr:@std/encoding",
@@ -714,7 +714,7 @@
       "jsr:@std/assert@^1.0.19",
       "jsr:@std/path@^1.1.5",
       "jsr:@std/testing@^1.0.19",
-      "jsr:@udibo/oauth2@0.8",
+      "jsr:@udibo/oauth2@~0.12.2",
       "npm:@modelcontextprotocol/sdk@^1.29.0",
       "npm:@types/pg@^8.23.1",
       "npm:drizzle-orm@~0.45.2",

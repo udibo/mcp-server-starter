@@ -65,8 +65,11 @@ it at your tenant.
 ## Delete once you have a tenant
 
 - **The demo:** `demo.ts`, `demo.test.ts`, `db/seed.ts`, the `demo` and
-  `db:seed` tasks in `deno.json`, and `demo.test.ts` in the `test` task. Nothing
-  else depends on them.
+  `db:seed` tasks and the `demo` permission set in `deno.json`, and
+  `demo.test.ts` in the `test` task. Nothing else depends on them. The
+  `UDIBO_ISSUER` message in `config.ts` still suggests `deno task demo`; drop
+  that sentence, and the expectation for it in `app.test.ts`'s "names every
+  missing setting in one line, with no stack trace".
 
 ## Keep
 

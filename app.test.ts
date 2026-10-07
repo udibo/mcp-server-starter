@@ -31,6 +31,27 @@ import { TOOLS } from "./tools/mod.ts";
 const CLIENT_ID = "mcp-client";
 const METADATA_PATH = "/.well-known/oauth-protected-resource/mcp";
 
+const PASSTHROUGH_ENV = [
+  "PATH",
+  "HOME",
+  "DENO_DIR",
+  "TMPDIR",
+  "SystemRoot",
+  "USERPROFILE",
+  "LOCALAPPDATA",
+  "TEMP",
+  "TMP",
+];
+
+function hostEnvironment(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const name of PASSTHROUGH_ENV) {
+    const value = Deno.env.get(name);
+    if (value !== undefined) env[name] = value;
+  }
+  return env;
+}
+
 function closeQuietly(connection: Deno.Conn): void {
   try {
     connection.close();
@@ -108,6 +129,7 @@ class AppProcess {
   readonly #child: Deno.ChildProcess;
   readonly #scanned: Promise<void>;
   readonly #port = Promise.withResolvers<number>();
+  readonly #waiters = new Set<() => void>();
   #stderr = "";
 
   constructor(env: Record<string, string>) {
@@ -132,6 +154,7 @@ class AppProcess {
           /Listening on http:\/\/127\.0\.0\.1:(\d+)\//,
         );
         if (listening) this.#port.resolve(Number(listening[1]));
+        this.#waiters.forEach((check) => check());
       }
       this.#port.reject(
         new Error("the app exited before it listened; see its stderr"),
@@ -142,6 +165,30 @@ class AppProcess {
   /** What the app has written to stderr so far. */
   get stderr(): string {
     return this.#stderr;
+  }
+
+  /**
+   * Resolves `"logged"` once the app writes `text` to stderr after `from`
+   * characters, or says how it ended if it exits or `timeoutMs` passes first.
+   */
+  async logs(text: string, from: number, timeoutMs = 10_000): Promise<string> {
+    const { promise, resolve } = Promise.withResolvers<string>();
+    const check = () => {
+      if (this.#stderr.slice(from).includes(text)) resolve("logged");
+    };
+    this.#waiters.add(check);
+    check();
+    this.#child.status.then(({ code }) => resolve(`exited with code ${code}`));
+    const timeout = AbortSignal.timeout(timeoutMs);
+    timeout.addEventListener(
+      "abort",
+      () => resolve(`neither logged nor exited within ${timeoutMs}ms`),
+    );
+    try {
+      return await promise;
+    } finally {
+      this.#waiters.delete(check);
+    }
   }
 
   /**
@@ -798,6 +845,40 @@ describe("the MCP server", () => {
     );
   });
 
+  it("keeps serving after Postgres terminates an idle pooled connection", async () => {
+    const ready = await fetch(`${app.held.origin}/readyz`);
+    assertEquals([ready.status, await ready.text()], [200, "ready"]);
+    const outcome = app.logs(
+      "idle database connection closed",
+      app.stderr.length,
+    );
+    const terminated = await onDatabase(
+      maintenance,
+      "SELECT pg_terminate_backend(pid, 5000) AS gone FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
+      [databaseName],
+    );
+    assert(
+      terminated.length > 0 && terminated.every(({ gone }) => gone === true),
+      `the server's pool held no idle connection to terminate: ${
+        JSON.stringify(terminated)
+      }`,
+    );
+    assertEquals(await outcome, "logged");
+    const alive = await fetch(`${app.held.origin}/healthz`);
+    assertEquals([alive.status, await alive.text()], [200, "ok"]);
+    const again = await fetch(`${app.held.origin}/readyz`);
+    assertEquals(
+      [again.status, await again.text()],
+      [200, "ready"],
+      "the next query opens a new connection",
+    );
+    const { notes } = await callTool(
+      await tokenFor("reader", "org-a"),
+      "team_notes",
+    );
+    assert(Array.isArray(notes), JSON.stringify(notes));
+  });
+
   it("reports ready only while its database answers", async () => {
     const ready = await fetch(`${app.held.origin}/readyz`);
     assertEquals([ready.status, await ready.text()], [200, "ready"]);
@@ -809,5 +890,74 @@ describe("the MCP server", () => {
       [200, "ok"],
       "liveness never touches the database",
     );
+  });
+});
+
+describe("starting the server", () => {
+  async function start(env: Record<string, string>): Promise<{
+    code: number;
+    stderr: string;
+  }> {
+    const { code, stderr } = await new Deno.Command(Deno.execPath(), {
+      args: ["run", "-P=serve", "main.ts"],
+      cwd: import.meta.dirname,
+      clearEnv: true,
+      env: { ...hostEnvironment(), ...env },
+      stdout: "null",
+      stderr: "piped",
+    }).output();
+    return { code, stderr: new TextDecoder().decode(stderr) };
+  }
+
+  const reported = (stderr: string) =>
+    stderr.split("\n").filter((line) => line.startsWith("Cannot start:"));
+
+  function assertNoStack(stderr: string): void {
+    assert(!/^\s+at /m.test(stderr), stderr);
+    assert(!stderr.includes("Uncaught"), stderr);
+  }
+
+  it("names every missing setting in one line, with no stack trace", async () => {
+    const { code, stderr } = await start({});
+    assertEquals(code, 1);
+    assertEquals(reported(stderr), [
+      "Cannot start: missing UDIBO_ISSUER, MCP_RESOURCE_URL, DATABASE_URL. See README.md. To try this server against a local stand-in tenant, run deno task demo.",
+    ]);
+    assertNoStack(stderr);
+  });
+
+  it("names each invalid setting alongside the missing ones, and offers the demo only when the issuer is missing", async () => {
+    for (
+      const [env, expected] of [
+        [
+          {
+            UDIBO_ISSUER: "http://tenant.example.com",
+            MCP_RESOURCE_URL: "https://mcp.example.com/other",
+            DATABASE_URL: "postgres://nobody@127.0.0.1:9/unused",
+          },
+          "Cannot start: UDIBO_ISSUER must be your tenant's HTTPS origin, such as https://<tenant-id>.udibo.com (HTTP only on a loopback host); MCP_RESOURCE_URL must be this server's HTTPS URL ending in /mcp, such as https://mcp.example.com/mcp (HTTP only on a loopback host). See README.md.",
+        ],
+        [
+          {
+            UDIBO_ISSUER: "https://tenant.example.com/tenant",
+            MCP_RESOURCE_URL: "not a url",
+          },
+          "Cannot start: missing DATABASE_URL; UDIBO_ISSUER must be your tenant's HTTPS origin, such as https://<tenant-id>.udibo.com (HTTP only on a loopback host); MCP_RESOURCE_URL must be this server's HTTPS URL ending in /mcp, such as https://mcp.example.com/mcp (HTTP only on a loopback host). See README.md.",
+        ],
+        [
+          {
+            UDIBO_ISSUER: "https://user:secret@tenant.example.com",
+            MCP_RESOURCE_URL: "https://mcp.example.com/mcp?tenant=a",
+            DATABASE_URL: "postgres://nobody@127.0.0.1:9/unused",
+          },
+          "Cannot start: UDIBO_ISSUER must be your tenant's HTTPS origin, such as https://<tenant-id>.udibo.com (HTTP only on a loopback host); MCP_RESOURCE_URL must be this server's HTTPS URL ending in /mcp, such as https://mcp.example.com/mcp (HTTP only on a loopback host). See README.md.",
+        ],
+      ] as const
+    ) {
+      const { code, stderr } = await start(env);
+      assertEquals(code, 1, JSON.stringify(env));
+      assertEquals(reported(stderr), [expected], JSON.stringify(env));
+      assertNoStack(stderr);
+    }
   });
 });
