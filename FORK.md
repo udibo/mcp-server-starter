@@ -2,9 +2,8 @@
 
 ## Get a copy
 
-Choose **Use this template** on
-[udibo/mcp-server-starter](https://github.com/udibo/mcp-server-starter) to start
-a repository of your own, or clone it:
+This repository is private during beta. If you have access, clone it to start
+your project:
 
 ```bash
 git clone https://github.com/udibo/mcp-server-starter.git my-app
