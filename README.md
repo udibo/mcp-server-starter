@@ -13,8 +13,8 @@ offered only to a caller whose token carries its permission.
 $ deno task demo
 The MCP server is running against a stand-in Udibo Identity tenant.
 
-  MCP server  http://127.0.0.1:52011/mcp
-  Tenant      http://127.0.0.1:52010 (from @udibo/oauth2/testing)
+  MCP server  http://127.0.0.1:<port>/mcp
+  Tenant      http://127.0.0.1:<tenant-port> (from @udibo/oauth2/testing)
   Database    mcp_server_demo (deno task demo --reset starts it over)
 
 People:
@@ -24,7 +24,7 @@ People:
   outsider  signed in, in no organization, holding no permission
 
 # 200  reader is offered team_notes alone.
-curl -si -X POST 'http://127.0.0.1:52011/mcp' … -H 'authorization: Bearer eyJ…'
+curl -si -X POST 'http://127.0.0.1:<port>/mcp' … -H 'authorization: Bearer eyJ…'
 …
 ```
 
@@ -74,8 +74,10 @@ one tool and refused the other, a person whose token names no organization, and
 a person reading a second organization's notes and none of the first's.
 `deno task demo --reset` starts the demo database over. The configured database
 name must be 1–58 UTF-8 bytes so its `_demo` suffix fits without truncation;
-longer names are refused before connecting. An MCP client that takes a bearer
-token connects to the printed URL with one of the printed tokens.
+longer names are refused before connecting. The server and the stand-in tenant
+each listen on a port the operating system picks for that run, so use the URLs
+and curls the run prints. An MCP client that takes a bearer token connects to
+the printed URL with one of the printed tokens.
 
 The stand-in tenant has no sign-in page and no consent screen; it mints tokens
 for the people above. Everything the server does with those tokens is what it
@@ -86,10 +88,16 @@ does in production.
 Get a copy of this directory as [`FORK.md`](FORK.md) describes, and install
 Deno.
 
-1. In your tenant, register `notes:read` and `notes:write`, create organization
-   roles carrying them, and grant them to the intended people inside each
-   customer's organization. A person holding only `notes:read` is offered only
-   the read tool.
+1. In your tenant, register `notes:read` and `notes:write`, create roles
+   carrying them, and grant them to the intended people inside each customer's
+   organization. Invite each person from the organization's **Invitations** tab;
+   only an account that has verified the invited address can accept, by signing
+   in on your tenant's host and opening `/organization-invite`. Membership alone
+   carries no permission, and the dashboard assigns roles only tenant-wide, so
+   grant each role inside the organization through the Management API:
+   `POST /api/identity/<tenant-id>/users/<user-id>/roles` with
+   `{"roleId":"…","organizationId":"…"}`. A person holding only `notes:read` is
+   offered only the read tool.
 2. Manually register your MCP client's application as **third-party**,
    **public** (`confidential: false`), with the authorization-code grant,
    **JWT** access tokens, and audience equal to your server's exact URL ending

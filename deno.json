@@ -47,12 +47,12 @@
     "pg": "npm:pg@^8.23.0",
     "@types/pg": "npm:@types/pg@^8.23.1",
     "@std/path": "jsr:@std/path@^1.1.5",
-    "@udibo/oauth2/hono/log": "jsr:@udibo/oauth2@^0.8.0/hono/log",
-    "@udibo/oauth2/hono/resource-server": "jsr:@udibo/oauth2@^0.8.0/hono/resource-server",
-    "@udibo/oauth2/server": "jsr:@udibo/oauth2@^0.8.0/server",
-    "@udibo/oauth2/server/authorization": "jsr:@udibo/oauth2@^0.8.0/server/authorization",
-    "@udibo/oauth2/server/resource": "jsr:@udibo/oauth2@^0.8.0/server/resource",
-    "@udibo/oauth2/testing": "jsr:@udibo/oauth2@^0.8.0/testing"
+    "@udibo/oauth2/hono/log": "jsr:@udibo/oauth2@^0.12.2/hono/log",
+    "@udibo/oauth2/hono/resource-server": "jsr:@udibo/oauth2@^0.12.2/hono/resource-server",
+    "@udibo/oauth2/server": "jsr:@udibo/oauth2@^0.12.2/server",
+    "@udibo/oauth2/server/authorization": "jsr:@udibo/oauth2@^0.12.2/server/authorization",
+    "@udibo/oauth2/server/resource": "jsr:@udibo/oauth2@^0.12.2/server/resource",
+    "@udibo/oauth2/testing": "jsr:@udibo/oauth2@^0.12.2/testing"
   },
   "permissions": {
     "db": {
