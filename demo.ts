@@ -71,6 +71,8 @@ interface DemoRequest {
   rpc?: { method: string; params?: Record<string, unknown> };
 }
 
+const CONNECT_TIMEOUT_MS = 10_000;
+
 function quoteIdentifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
@@ -85,7 +87,10 @@ async function prepareDatabase(configured: URL, reset: boolean): Promise<URL> {
   }
   const maintenance = new URL(configured);
   maintenance.pathname = "/postgres";
-  const admin = new Client({ connectionString: maintenance.href });
+  const admin = new Client({
+    connectionString: maintenance.href,
+    connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+  });
   try {
     await admin.connect();
   } catch (error) {

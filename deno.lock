@@ -14,8 +14,8 @@
     "jsr:@std/path@^1.1.6": "1.1.6",
     "jsr:@std/testing@^1.0.19": "1.0.20",
     "jsr:@udibo/http-error@~0.11.1": "0.11.1",
-    "jsr:@udibo/oauth2@~0.12.2": "0.12.2",
-    "npm:@modelcontextprotocol/sdk@^1.29.0": "1.30.0_zod@4.6.2",
+    "jsr:@udibo/oauth2@0.14": "0.14.0",
+    "npm:@modelcontextprotocol/sdk@^1.31.0": "1.32.0_zod@4.6.2",
     "npm:@types/pg@^8.23.1": "8.23.1",
     "npm:drizzle-orm@~0.45.2": "0.45.2_@opentelemetry+api@1.9.1_@types+pg@8.23.1_pg@8.23.0",
     "npm:hono@^4.13.7": "4.13.8",
@@ -77,8 +77,8 @@
         "jsr:@std/http"
       ]
     },
-    "@udibo/oauth2@0.12.2": {
-      "integrity": "1fe61bdb993994c489c7b57655832db10478c10ee2a3210d08223e64084249ad",
+    "@udibo/oauth2@0.14.0": {
+      "integrity": "e4044c891f795330babc51fb0ff498384512641c74fc13b7ff525cd539d8bc40",
       "dependencies": [
         "jsr:@std/crypto",
         "jsr:@std/encoding",
@@ -94,8 +94,8 @@
         "hono"
       ]
     },
-    "@modelcontextprotocol/sdk@1.30.0_zod@4.6.2": {
-      "integrity": "sha512-xKd8OIzlqNzcqcNumGAa6g+PW2kjD5vrpcKOnfldAUPP3j7lnqMPwlTXQm8gF+UwH72z0lqaRbjr9hqGz0eITA==",
+    "@modelcontextprotocol/sdk@1.32.0_zod@4.6.2": {
+      "integrity": "sha512-8BviX/hK4Gd2eL1KdTwm0gfl4d3wdoErW0Jd00h6nomUAtk6IJk5vwQJc6kfWtJTzN5OEV/lgIiJKI8fiDGAlA==",
       "dependencies": [
         "@hono/node-server",
         "ajv",
@@ -714,8 +714,8 @@
       "jsr:@std/assert@^1.0.19",
       "jsr:@std/path@^1.1.5",
       "jsr:@std/testing@^1.0.19",
-      "jsr:@udibo/oauth2@~0.12.2",
-      "npm:@modelcontextprotocol/sdk@^1.29.0",
+      "jsr:@udibo/oauth2@0.14",
+      "npm:@modelcontextprotocol/sdk@^1.31.0",
       "npm:@types/pg@^8.23.1",
       "npm:drizzle-orm@~0.45.2",
       "npm:hono@^4.13.7",

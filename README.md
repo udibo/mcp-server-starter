@@ -23,35 +23,51 @@ People:
   roamer    holds notes:read tenant-wide; member of Acme and Initech
   outsider  signed in, in no organization, holding no permission
 
+# 401  No token. The challenge's resource_metadata names the next URL.
+curl -si -X POST 'http://127.0.0.1:<port>/mcp' …
+
 # 200  reader is offered team_notes alone.
-curl -si -X POST 'http://127.0.0.1:<port>/mcp' … -H 'authorization: Bearer eyJ…'
+curl -si -X POST 'http://127.0.0.1:<port>/mcp' … -H 'authorization: Bearer eyJ…' …
 …
 ```
 
 ## What you get
 
+- **A demo that needs no account.** `deno task demo` runs the server against a
+  stand-in identity tenant on your machine, with four people. It prints a
+  ready-to-run curl for each thing worth trying, with the status it answers.
 - **Tools offered by permission.** Each request builds its own MCP server
   holding only the tools whose permission the caller's token carries, so
   `tools/list` is exactly what the caller may call. A tool is one file in
   `tools/` and one entry in `TOOLS`; the server derives the rest.
-- **Each customer's data kept apart.** Every statement carries the organization
-  id from the caller's token, never a slug, and every id a write creates is the
+- **Each customer's data kept apart.** Every query carries the organization id
+  from the caller's token, never a slug, and every id a write creates is the
   server's.
-- **Discovery for MCP clients.** An unauthenticated call gets a 401 naming this
-  server's RFC 9728 metadata, which names your tenant as the authorization
+- **Discovery for MCP clients.** A call with no token gets a `401` pointing at
+  this server's RFC 9728 metadata, which names your tenant as the authorization
   server.
-- **Failures that tell the caller nothing internal.** A failed tool call answers
-  with a reference; your logs get the cause with the request id, tool,
-  organization and person, and never the arguments.
+- **Failures that tell the caller nothing internal.** An unexpected failure in a
+  tool answers with a reference. Your logs get the cause with the request id,
+  tool, organization and person, and never the arguments.
 - **A record of who wrote what.** A note a tool writes records the person and
   the AI client whose token wrote it.
 - **Production pieces.** `/healthz` and `/readyz` for probes, request logs,
   OpenTelemetry through Deno, a request size limit, and a Docker image that runs
   unprivileged with a health check.
-- **Tests that come with the fork.** `deno task test` runs this server's own
-  suite against a stand-in tenant. Upstream, CI also runs the starter outside
-  the Udibo repository against the published packages, and mutation-tests its
-  refusals.
+- **Tested.** `deno task test` runs this server's own suite against a stand-in
+  identity tenant and throwaway Postgres databases, with Docker and no account.
+  This repository's GitHub Actions workflow runs `deno task check`,
+  `deno task build` and `deno task test` on every push to `main` and every pull
+  request; the runs are at
+  [github.com/udibo/mcp-server-starter/actions](https://github.com/udibo/mcp-server-starter/actions).
+  Upstream, where the starter is developed, its access checks are also
+  mutation-tested: each listed check is broken on purpose, and the build fails
+  unless a named test catches the break.
+
+Limit to know before you build: tokens are checked locally, so a person you
+remove keeps access until their token expires. Set the client application's
+access token lifetime to the longest you would accept (see
+[`docs/why.md`](docs/why.md#revocation)).
 
 ## Try it without an account
 
@@ -68,16 +84,16 @@ docker compose up -d
 deno task demo
 ```
 
-It prints one ready-to-run curl per person, each under the status it returns:
-the challenge an AI client starts from, the metadata document, a person offered
-one tool and refused the other, a person whose token names no organization, and
-a person reading a second organization's notes and none of the first's.
-`deno task demo --reset` starts the demo database over. The configured database
-name must be 1–58 UTF-8 bytes so its `_demo` suffix fits without truncation;
-longer names are refused before connecting. The server and the stand-in tenant
-each listen on a port the operating system picks for that run, so use the URLs
-and curls the run prints. An MCP client that takes a bearer token connects to
-the printed URL with one of the printed tokens.
+It prints a ready-to-run curl for each thing worth trying, each under the status
+it returns: the challenge an AI client starts from, the metadata document, a
+person offered one tool and refused the other, a person whose token names no
+organization, and a person reading a second organization's notes and none of the
+first's. `deno task demo --reset` starts the demo database over. The configured
+database name must be 1–58 UTF-8 bytes so its `_demo` suffix fits without
+truncation; longer names are refused before connecting. The server and the
+stand-in tenant each listen on a port the operating system picks for that run,
+so use the URLs and curls the run prints. An MCP client that takes a bearer
+token connects to the printed URL with one of the printed tokens.
 
 The stand-in tenant has no sign-in page and no consent screen; it mints tokens
 for the people above. Everything the server does with those tokens is what it
@@ -85,17 +101,23 @@ does in production.
 
 ## Run against your tenant
 
-Get a copy of this directory as [`FORK.md`](FORK.md) describes, and install
+You need a Udibo Identity tenant. [udibo.com](https://www.udibo.com) shows
+whether sign-up is open and how to get an account. Until you have one,
+`deno task demo` runs this server against a stand-in on your machine.
+
+Get a copy of this repository as [`FORK.md`](FORK.md) describes, and install
 Deno.
 
 1. In your tenant, register `notes:read` and `notes:write`, create roles
-   carrying them, and grant them to the intended people inside each customer's
+   carrying them, and assign them to the intended people inside each customer's
    organization. Invite each person from the organization's **Invitations** tab;
    only an account that has verified the invited address can accept, by signing
    in on your tenant's host and opening `/organization-invite`. Membership alone
-   carries no permission, and the dashboard assigns roles only tenant-wide, so
-   grant each role inside the organization through the Management API:
-   `POST /api/identity/<tenant-id>/users/<user-id>/roles` with
+   carries no permission, so give each person their role inside the
+   organization: **Directory → Organizations**, the organization, **Members**,
+   then **App roles** beside the person, where you select a role under **Assign
+   a role** and choose **Assign**. The Management API does the same with
+   `POST /api/identity/<tenant-id>/users/<user-id>/roles` and
    `{"roleId":"…","organizationId":"…"}`. A person holding only `notes:read` is
    offered only the read tool.
 2. Manually register your MCP client's application as **third-party**,
@@ -169,6 +191,23 @@ none, and this server refuses it with `403` and an `error_description` beginning
 parameter, set to the organization's slug, names it; a client that cannot send
 it leaves such a person refused until they pick one.
 
+## Telemetry
+
+`.env` turns on Deno's built-in
+[OpenTelemetry](https://docs.deno.com/runtime/fundamentals/open_telemetry/)
+export (`OTEL_DENO=true`). It sends traces, metrics and logs over OTLP/HTTP to
+the `OTEL_EXPORTER_OTLP_ENDPOINT` it sets, `http://localhost:4318`. This starter
+bundles no collector, so nothing receives them until you run one. To see them
+locally, start Grafana's all-in-one collector, then open Grafana at
+<http://localhost:3000>:
+
+```bash
+docker run -p 3000:3000 -p 4317:4317 -p 4318:4318 grafana/otel-lgtm:0.8.1
+```
+
+Set `OTEL_DENO=false` in `.env.local` to turn it off. `deno task demo` always
+runs with it off.
+
 ## Deploy it
 
 Two paths, documented. Both take their configuration from the environment and
@@ -179,11 +218,13 @@ also the audience you registered on your MCP client's application.
 `/healthz` answers `200` whenever the process is serving, and `/readyz` answers
 `200` only while the database does; neither reads a token or returns data, and
 both answer any Host, so point your platform's probes at them. Requests other
-than these probes are logged without their query values. Set `OTEL_DENO=true`
-and point Deno's
-[OpenTelemetry](https://docs.deno.com/runtime/fundamentals/open_telemetry/)
-exporter at your collector to export traces, metrics and logs;
-`OTEL_SERVICE_NAME` names the service.
+than these probes are logged without their query values.
+
+`serve:prod` reads no env file, so production takes every `OTEL_*` value from
+its environment, not from `.env`, and the image does not set `OTEL_DENO`. Set
+`OTEL_DENO=true` and `OTEL_EXPORTER_OTLP_ENDPOINT` to your collector's OTLP/HTTP
+URL to export traces, metrics and logs; `OTEL_SERVICE_NAME` names the service.
+Leave `OTEL_DENO` unset to export none.
 
 ### With Docker
 

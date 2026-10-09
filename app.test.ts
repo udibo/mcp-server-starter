@@ -140,6 +140,7 @@ class AppProcess {
         ...env,
         MCP_RESOURCE_URL: this.resource,
         DENO_SERVE_ADDRESS: "tcp:127.0.0.1:0",
+        OTEL_DENO: "false",
       },
       stdout: "null",
       stderr: "piped",
