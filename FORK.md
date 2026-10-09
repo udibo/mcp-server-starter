@@ -2,14 +2,25 @@
 
 ## Get a copy
 
-This repository is private during beta. If you have access, clone it to start
-your project:
+This repository is private during beta. If you have access, clone it:
 
 ```bash
 git clone https://github.com/udibo/mcp-server-starter.git my-app
 ```
 
-Then, inside `my-app`, install and check it:
+Its `deno.json` already carries the two settings Deno accepts only at a
+repository root. Keep them:
+
+```json
+"minimumDependencyAge": { "age": "P3D", "exclude": ["jsr:@udibo/*"] },
+"nodeModulesDir": "auto"
+```
+
+The first refuses a third-party release in its first three days, which is when a
+compromised one is most often caught; the second keeps npm packages in a local
+`node_modules`, which `.gitignore` leaves out of your history.
+
+Then, inside `my-app`, install it and check it:
 
 ```bash
 deno install
@@ -19,12 +30,8 @@ deno install
 deno task check
 ```
 
-`deno.json` already carries the two settings a repository root needs.
-`minimumDependencyAge` refuses a third-party release in its first three days,
-which is when a compromised one is most often caught, while taking `@udibo/*`
-releases the day they ship; the second keeps npm packages in a local
-`node_modules`. This repository's CI runs the same install, check, build and
-`deno task test` on every change.
+The repository's GitHub Actions workflow runs these two steps, the build and the
+tests on every push to `main`, so they are what a copy can do.
 
 Then try it with `deno task demo`, and follow the [README](README.md) to point
 it at your tenant.
@@ -105,11 +112,14 @@ against both it and the real identity service, so the two answer alike.
 What your customers' AI clients rely on lives in two places:
 
 - **In your tenant:** the people, the organizations and their members, the
-  roles, the permissions `notes:read` and `notes:write`, and which roles grant
-  them to whom. Your tenant's directory export returns the people. The
-  organizations, each organization's members, your organization roles and your
-  permissions each have a list call in its management API; read them before you
-  go.
+  roles, the permissions `notes:read` and `notes:write`, and which roles each
+  person holds in which organization. The dashboard's **Export** page,
+  **Download directory export**, returns all of it in one NDJSON file: `user`,
+  `organization`, `organization_membership`, `organization_role`, `permission`
+  and `role_assignment` records, and your `application` records. It holds no
+  password hashes; the
+  [export guide](https://www.udibo.com/docs/identity/export) says what it does
+  and does not carry, and what to plan for sign-in after a move.
 - **In this server's own database:** every note, keyed by the tenant's
   organization id, with the person's subject and the client's id on the notes a
   tool wrote. It is your Postgres; `pg_dump` takes it.

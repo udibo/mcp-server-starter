@@ -14,7 +14,7 @@
     },
     "demo": {
       "description": "Runs this server against a stand-in Udibo Identity tenant, with example people, on a database of its own (<your database>_demo), and prints a curl per person. Needs only the Postgres from docker compose up -d. Pass --reset to start the demo database over. Delete it with demo.ts once you have a tenant.",
-      "command": "DENO_SERVE_ADDRESS=tcp:127.0.0.1:0 deno run -P=demo --env-file=.env --env-file=.env.local demo.ts"
+      "command": "OTEL_DENO=false DENO_SERVE_ADDRESS=tcp:127.0.0.1:0 deno run -P=demo --env-file=.env --env-file=.env.local demo.ts"
     },
     "serve": {
       "description": "Serves the MCP server with the settings in .env, overridden by .env.local.",
@@ -38,7 +38,7 @@
   },
   "imports": {
     "@/": "./",
-    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@^1.29.0",
+    "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@^1.31.0",
     "@std/assert": "jsr:@std/assert@^1.0.19",
     "@std/testing": "jsr:@std/testing@^1.0.19",
     "hono": "npm:hono@^4.13.7",
@@ -47,12 +47,12 @@
     "pg": "npm:pg@^8.23.0",
     "@types/pg": "npm:@types/pg@^8.23.1",
     "@std/path": "jsr:@std/path@^1.1.5",
-    "@udibo/oauth2/hono/log": "jsr:@udibo/oauth2@^0.12.2/hono/log",
-    "@udibo/oauth2/hono/resource-server": "jsr:@udibo/oauth2@^0.12.2/hono/resource-server",
-    "@udibo/oauth2/server": "jsr:@udibo/oauth2@^0.12.2/server",
-    "@udibo/oauth2/server/authorization": "jsr:@udibo/oauth2@^0.12.2/server/authorization",
-    "@udibo/oauth2/server/resource": "jsr:@udibo/oauth2@^0.12.2/server/resource",
-    "@udibo/oauth2/testing": "jsr:@udibo/oauth2@^0.12.2/testing"
+    "@udibo/oauth2/hono/log": "jsr:@udibo/oauth2@^0.14.0/hono/log",
+    "@udibo/oauth2/hono/resource-server": "jsr:@udibo/oauth2@^0.14.0/hono/resource-server",
+    "@udibo/oauth2/server": "jsr:@udibo/oauth2@^0.14.0/server",
+    "@udibo/oauth2/server/authorization": "jsr:@udibo/oauth2@^0.14.0/server/authorization",
+    "@udibo/oauth2/server/resource": "jsr:@udibo/oauth2@^0.14.0/server/resource",
+    "@udibo/oauth2/testing": "jsr:@udibo/oauth2@^0.14.0/testing"
   },
   "permissions": {
     "db": {
