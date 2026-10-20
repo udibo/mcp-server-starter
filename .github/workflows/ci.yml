@@ -1,43 +1,69 @@
+# Continuous integration for this service, as a starting point: on every pull
+# request and every push to main it installs exactly what pnpm-lock.yaml pins,
+# then lints, checks formatting, type-checks and tests. Node runs the
+# TypeScript sources directly, so there is no build step. Add jobs (a deploy, a
+# preview environment) as the service grows.
 name: CI
 on:
-  push:
-    branches: [main]
   pull_request:
+  push:
+    branches:
+      - main
 permissions:
   contents: read
+# A new push to a pull request cancels that pull request's run in progress; a
+# push to main always finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  test:
-    name: Check, build and test
-    runs-on: ubuntu-latest
+  ci:
+    name: Check and test
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # The server tests need a Postgres. Each run creates a throwaway schema in
+    # this database, migrates it, and drops it afterwards (test/database.ts).
     services:
       postgres:
-        image: postgres:18
+        # Pinned by digest, so a re-pushed tag cannot change what CI runs.
+        # Change the tag and the digest together.
+        image: postgres:18@sha256:2d417d4c88058c9707bd19d45f95c1db2b087507b89d44f669d43f596781614e
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mcp_server_test
         ports:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     env:
-      # The tests create and drop their own database on this server.
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/mcp_server_test
+    # Each action is pinned to a full commit SHA, so a moved tag cannot change
+    # what runs with this repository's token. The comment names the release;
+    # update the SHA and the comment together.
     steps:
-      - name: Clone repository
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
-      - name: Setup Deno
-        uses: denoland/setup-deno@667a34cdef165d8d2b2e98dde39547c9daac7282 # v2
+      - name: Check out the repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          deno-version: v2.x
+          persist-credentials: false
+      # Installs the pnpm version package.json's packageManager field names.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          # The major version package.json's engines field requires.
+          node-version: 26
+          cache: pnpm
+      # Fails when package.json and pnpm-lock.yaml disagree instead of
+      # resolving new versions in CI. The release-age gate in
+      # pnpm-workspace.yaml applies here too.
       - name: Install dependencies
-        run: deno install
-      - name: Check
-        run: deno task check
-      - name: Build
-        run: deno task build
+        run: pnpm install --frozen-lockfile
+      - name: Lint, check formatting and type-check
+        run: pnpm check
       - name: Test
-        run: deno task test
+        run: pnpm test
