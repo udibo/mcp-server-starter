@@ -1,0 +1,6 @@
+# Install settings carried over from the repository this template came from.
+# A dependency version must be this many minutes old before it installs.
+minimumReleaseAge: 4320
+# No dependency is approved to run install scripts.
+allowBuilds:
+  esbuild: false

@@ -1,0 +1,34 @@
+import { fileURLToPath } from "node:url";
+
+import { sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+
+import { connect } from "./client.ts";
+import type { Database } from "./client.ts";
+
+/** The committed migrations, generated from `schema.ts` by `pnpm db:generate`. */
+export const MIGRATIONS_FOLDER: string = fileURLToPath(new URL("./migrations", import.meta.url));
+
+/**
+ * Applies the committed migrations that `db` has not applied yet. The ledger
+ * table lives in the connection's own schema beside the tables, so a
+ * `DATABASE_URL` that sets `search_path` keeps one schema's history to itself.
+ */
+export async function migrateDatabase(db: Database): Promise<void> {
+  const { rows } = await db.execute<{ schema: string }>(sql`select current_schema() as schema`);
+  const schema = rows[0]?.schema;
+  if (!schema) throw new Error("The database connection has no current schema.");
+  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER, migrationsSchema: schema });
+}
+
+if (import.meta.main) {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env (README.md).");
+  const db = connect(url);
+  try {
+    await migrateDatabase(db);
+    process.stdout.write("Migrations applied.\n");
+  } finally {
+    await db.$client.end();
+  }
+}
