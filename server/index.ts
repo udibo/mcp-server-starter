@@ -12,6 +12,7 @@ import { createServerApp } from "./app.ts";
 import { ConfigError, readConfig } from "./config.ts";
 import type { Config } from "./config.ts";
 import { connect } from "./db/client.ts";
+import { requestTimeoutServerOptions } from "./request-timeout.ts";
 
 function configOrExit(): Config {
   try {
@@ -25,9 +26,16 @@ function configOrExit(): Config {
 
 const config = configOrExit();
 const db = connect(config.databaseUrl);
-const server = serve({ fetch: createServerApp(config, db).fetch, port: config.port }, (info) => {
-  process.stdout.write(`Listening on http://localhost:${info.port}\n`);
-});
+const server = serve(
+  {
+    fetch: createServerApp(config, db).fetch,
+    port: config.port,
+    serverOptions: requestTimeoutServerOptions(),
+  },
+  (info) => {
+    process.stdout.write(`Listening on http://localhost:${info.port}\n`);
+  },
+);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

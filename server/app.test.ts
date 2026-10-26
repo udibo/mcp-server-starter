@@ -591,6 +591,27 @@ describe("the MCP server", () => {
     }
   });
 
+  it("says it will close the connection after refusing an over-limit body still arriving when the server stops waiting", async () => {
+    const connection = await RawConnection.open(app.served.port);
+    try {
+      const total = MAX_BODY_BYTES + 1;
+      connection.write(
+        `POST /mcp HTTP/1.1\r\nhost: ${new URL(resource).host}\r\ncontent-type: application/json\r\ncontent-length: ${total}\r\n\r\n`,
+      );
+      connection.write("x".repeat(FIRST_PART_BYTES));
+      expect(await connection.response()).toMatchObject({
+        status: 413,
+        headers: { connection: "close" },
+        body: '{"error":"payload_too_large"}',
+      });
+      await setTimeout(PAST_THE_ADAPTER_DRAIN_MS);
+      connection.write("x".repeat(total - FIRST_PART_BYTES));
+      expect(await connection.response()).toBe("closed");
+    } finally {
+      connection.destroy();
+    }
+  });
+
   it("refuses a token in the query string, and logs the request without it", async () => {
     const token = await tokenFor("reader");
     app.requests.length = 0;
