@@ -9,7 +9,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { receiveUnreadBody } from "./unread-body.ts";
+import { MAX_UNREAD_BODY_BYTES, receiveUnreadBody } from "./unread-body.ts";
 import type { UnreadBodyOptions } from "./unread-body.ts";
 
 /** Longer than the 500 ms `@hono/node-server` waits for an unread body before it closes the connection. */
@@ -157,8 +157,20 @@ function testApp(options?: UnreadBodyOptions): { app: Hono; handled: () => Promi
   });
   app.post("/echo", async (c) => c.text(String((await c.req.text()).length)));
   app.post("/replaced", (c) => {
+    handled.resolve();
     c.req.raw = new Request(c.req.url, { method: "POST", body: "stand-in" });
     return c.json({ error: "unauthorized" }, 401);
+  });
+  app.post("/stripped", (c) => {
+    handled.resolve();
+    c.req.raw = new Request(c.req.url, { method: "POST" });
+    return c.json({ error: "unauthorized" }, 401);
+  });
+  app.post("/cancelled", async (c) => {
+    for await (const chunk of c.req.raw.body ?? []) {
+      if (chunk.byteLength > 0) break;
+    }
+    return c.json({ error: "payload_too_large" }, 413);
   });
   app.post(
     "/limited",
@@ -310,7 +322,7 @@ describe("receiveUnreadBody", () => {
     }
   });
 
-  it("answers a client that trickles its body once maxWaitMs has passed", async () => {
+  it("answers a client that trickles its body once maxWaitMs has passed, and says it will close the connection", async () => {
     const client = await connection("brief");
     try {
       client.write(head("POST", "/refuse", { "content-length": 32 * 1024 }));
@@ -324,7 +336,7 @@ describe("receiveUnreadBody", () => {
       }
       expect(await answer).toMatchObject({
         status: 401,
-        headers: { connection: "keep-alive" },
+        headers: { connection: "close" },
         body: '{"error":"unauthorized"}',
       });
     } finally {
@@ -332,7 +344,7 @@ describe("receiveUnreadBody", () => {
     }
   });
 
-  it("answers a client that asked to continue and sent no body once maxWaitMs has passed", async () => {
+  it("answers a client that asked to continue and sent no body once maxWaitMs has passed, and says it will close the connection", async () => {
     const client = await connection("brief");
     try {
       client.write(
@@ -340,7 +352,7 @@ describe("receiveUnreadBody", () => {
       );
       expect(await client.response()).toMatchObject({
         status: 401,
-        headers: { connection: "keep-alive" },
+        headers: { connection: "close" },
         body: '{"error":"unauthorized"}',
       });
     } finally {
@@ -348,19 +360,54 @@ describe("receiveUnreadBody", () => {
     }
   });
 
-  it("keeps the connection for a body that finishes just after maxWaitMs ran out", async () => {
+  it("says it will close the connection when the body is still arriving after maxWaitMs, since the adapter drops it", async () => {
     const client = await connection("brief");
     try {
-      const total = 1024 * 1024;
+      const total = 1024 * 1024 + 1;
       client.write(head("POST", "/refuse", { "content-length": total }));
       client.write("a".repeat(16 * 1024));
       expect(await client.response()).toMatchObject({
         status: 401,
-        headers: { connection: "keep-alive" },
+        headers: { connection: "close" },
       });
+      await setTimeout(PAST_THE_ADAPTER_DRAIN_MS);
       client.write("a".repeat(total - 16 * 1024));
-      client.write(head("GET", "/healthz"));
-      expect(await client.response()).toMatchObject({ status: 200, body: "ok" });
+      expect(await client.closed()).toBe(true);
+    } finally {
+      client.destroy();
+    }
+  });
+
+  it("says it will close the connection when the app cancelled the body part way through", async () => {
+    const client = await connection("defaults");
+    try {
+      const total = 70 * 1024;
+      client.write(head("POST", "/cancelled", { "content-length": total }));
+      client.write("a".repeat(16 * 1024));
+      expect(await client.response()).toMatchObject({
+        status: 413,
+        headers: { connection: "close" },
+      });
+      await setTimeout(PAST_THE_ADAPTER_DRAIN_MS);
+      client.write("a".repeat(total - 16 * 1024));
+      expect(await client.closed()).toBe(true);
+    } finally {
+      client.destroy();
+    }
+  });
+
+  it("says it will close the connection when an undeclared body runs past maxBytes where it stops discarding", async () => {
+    const client = await connection("defaults");
+    try {
+      client.write(head("POST", "/refuse", { "transfer-encoding": "chunked" }));
+      client.write(chunked(MAX_UNREAD_BODY_BYTES + 1));
+      expect(await client.response()).toMatchObject({
+        status: 401,
+        headers: { connection: "close" },
+      });
+      client.write(chunked(1024 * 1024));
+      client.write("0\r\n\r\n");
+      expect(await client.closed()).toBe(true);
     } finally {
       client.destroy();
     }
@@ -381,19 +428,31 @@ describe("receiveUnreadBody", () => {
     }
   });
 
-  it("closes the connection when the request the app holds no longer carries the body still arriving", async () => {
-    const client = await connection("defaults");
-    try {
-      client.write(head("POST", "/replaced", { "content-length": 70 * 1024 }));
-      expect(await client.response()).toMatchObject({
-        status: 401,
-        headers: { connection: "close" },
-      });
-      expect(await client.closed()).toBe(true);
-    } finally {
-      client.destroy();
-    }
-  });
+  it.each(["/replaced", "/stripped"])(
+    "discards the body the connection carries after the app replaced its request (%s), and keeps the connection",
+    async (path) => {
+      const client = await connection("defaults");
+      try {
+        const total = 70 * 1024;
+        client.write(head("POST", path, { "content-length": total }));
+        client.write("a".repeat(16 * 1024));
+        await defaults.handled();
+        await setTimeout(PAST_THE_ADAPTER_DRAIN_MS);
+        expect(client.bytesReceived, "answered before the body arrived").toBe(0);
+
+        client.write("a".repeat(total - 16 * 1024));
+        expect(await client.response()).toMatchObject({
+          status: 401,
+          headers: { connection: "keep-alive" },
+        });
+
+        client.write(head("GET", "/healthz"));
+        expect(await client.response()).toMatchObject({ status: 200, body: "ok" });
+      } finally {
+        client.destroy();
+      }
+    },
+  );
 
   it("keeps the connection after the app reads the whole body", async () => {
     const client = await connection("defaults");
