@@ -174,7 +174,7 @@ importers:
         version: 1.32.1(zod@4.6.7)
       '@udibo/oauth2':
         specifier: ^0.40.0
-        version: 0.40.0(hono@4.13.13)(vitest@5.0.5(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(jiti@2.7.0)))
+        version: 0.40.1(hono@4.13.13)(vitest@5.0.5(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(jiti@2.7.0)))
       drizzle-orm:
         specifier: 1.0.0-rc.4
         version: 1.0.0-rc.4(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
@@ -919,8 +919,8 @@ packages:
     resolution: {integrity: sha512-BnOhpKzLpB3+R+QfLDVxZRETvFPewKCnSIt+8abPBeB18hNzstcF2C3NgkieMY1mRKZ5FhdfXxr1MvXVICATvw==}
     engines: {node: '>=22'}
 
-  '@udibo/oauth2@0.40.0':
-    resolution: {integrity: sha512-fDxYl0ueL8hCu8+kb46Xb3pLYxG7h+m8DUyrKbZiTmXewcvlZ5CmbRDPuQuuLYATrsrYJrsXQjf92LcCTYbamw==}
+  '@udibo/oauth2@0.40.1':
+    resolution: {integrity: sha512-uCwURr7LEOL5M+EQ2Zk2OYVg7B3zXeTegUeCbWlGQNW1B2IgpyVw1LISF/nAO8B7k7HaujtjQPCvLq8Mr/gfKg==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2204,7 +2204,7 @@ snapshots:
 
   '@udibo/http-error@0.12.0': {}
 
-  '@udibo/oauth2@0.40.0(hono@4.13.13)(vitest@5.0.5(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(jiti@2.7.0)))':
+  '@udibo/oauth2@0.40.1(hono@4.13.13)(vitest@5.0.5(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(jiti@2.7.0)))':
     dependencies:
       '@hono/node-server': 2.1.5(hono@4.13.13)
       '@udibo/http-error': 0.12.0
