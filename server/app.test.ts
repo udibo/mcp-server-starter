@@ -418,7 +418,7 @@ describe("the MCP server", () => {
     expect(challenge).toContain('error="insufficient_scope"');
   });
 
-  it("refuses a token that names no organization, and says how to name one", async () => {
+  it("refuses a token that names no organization, and names a remedy that works for any application setting", async () => {
     const { status, challenge, body } = await refusal(
       await rpc(await tokenFor("roamer"), "tools/list"),
     );
@@ -428,7 +428,9 @@ describe("the MCP server", () => {
     expect(
       String(body.error_description),
       "roamer holds notes:read tenant-wide, so this refusal is the organization guard's and not the permission check's",
-    ).toMatch(/^Requires an organization\. .*organization parameter/);
+    ).toBe(
+      "Requires an organization. Authorize again with the organization parameter set to your organization's slug, or ask an administrator to set this client's application to Remember last used with Allow personal use off.",
+    );
   });
 
   it("refuses a token whose organization id is empty, which names no customer", async () => {

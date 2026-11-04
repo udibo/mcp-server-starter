@@ -152,7 +152,7 @@ export function createServerApp(config: Config, db: Database, log: ServerLog = D
     if (!authorization.organization?.id) {
       return resourceServer.handleAuthError(
         new InsufficientPermissionsError(
-          "Requires an organization. Authorize again with the organization parameter set to your organization's slug; a person in only one organization gets it without one.",
+          "Requires an organization. Authorize again with the organization parameter set to your organization's slug, or ask an administrator to set this client's application to Remember last used with Allow personal use off.",
         ),
       );
     }
