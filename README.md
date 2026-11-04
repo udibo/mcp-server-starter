@@ -20,7 +20,10 @@ and each tool is offered only to a caller whose token carries its permission.
   from the caller's token, never its slug (whoever creates an organization
   picks its slug, so one could spell another's id), and every id a write
   creates is the server's. A token that names no organization is refused,
-  because there is no customer to scope the answer to.
+  because there is no customer to scope the answer to. With the client
+  application set up as below, your tenant settles an organization while the
+  person signs in, so a token naming none comes only from an older
+  application's settings (_Connect a client_).
 - **Discovery for MCP clients.** A call with no token gets a `401` whose
   `WWW-Authenticate` challenge points at this server's protected resource
   metadata (RFC 9728), which names your tenant as the authorization server.
@@ -70,6 +73,9 @@ Choose this server's canonical external URL, ending in `/mcp`, such as
    or `[::1]` on any port; a `localhost` callback is not accepted there. Set
    the **access token lifetime** as short as your customers' AI clients
    tolerate: it is how long a person keeps access after you remove them.
+   Under **Organization at sign-in**, keep **Remember last used** and turn
+   **Allow personal use** off: this server answers only for an organization,
+   so nobody should connect as Personal.
 
 Give your MCP client its client ID and the scopes `openid profile`. It must use
 PKCE S256 and generate and verify OAuth state; the TypeScript SDK's OAuth
@@ -118,13 +124,37 @@ with JSON responses and no server-side session; a streaming GET and a session
 DELETE answer `405`. Each request carries its own bearer token in the
 `Authorization` header; a token in the query string is refused.
 
-**A person in several organizations names one.** The server acts for the
-organization the token names. A person who belongs to exactly one organization
-gets it without asking. A person in several gets the one they picked in their
-sign-in session with your tenant, if they picked one; otherwise the token names
-none, and this server refuses it with `403` and an `error_description`
-beginning `Requires an organization`. The authorization request's
-`organization` parameter, set to the organization's slug, names it.
+**Your tenant settles the organization at sign-in.** The server acts for the
+organization the token names, and an MCP client never names one, so your
+tenant decides it while the person signs in, before the consent screen:
+
+- **One organization:** the person connects acting in it, without being asked.
+- **Several organizations:** your tenant asks which one, the first time they
+  connect through this client, and reuses that answer each time they connect
+  again. If the remembered organization stops being available to them (they
+  left it, or it was deleted), they are asked again. The consent screen names
+  the organization, and **Change** there lets them pick another, which is
+  remembered from then on.
+- **No organization:** your tenant shows a page saying this application needs
+  an organization and asking them to get an invitation from one. Its button
+  returns them to the client with `access_denied`.
+
+A client can still name the organization: the authorization request's
+`organization` parameter, set to its slug or id, is used without asking.
+
+**An application created before this setting existed** reads **Use the
+session's organization** and **Allow personal use** on. There a person in
+several organizations connects with a token that names none, and this server
+refuses it with `403` and the `error_description`
+`Requires an organization. Authorize again with the organization parameter set to your organization's slug, or ask an administrator to set this client's application to Remember last used with Allow personal use off.`
+Reconnecting through the same application changes nothing: it never asks.
+Switch the application to **Remember last used** and turn **Allow personal use**
+off, and that person is asked the next time they connect. The same `403`
+reaches someone who once chose Personal on an application that allows it, since
+that answer is remembered. Turning **Allow personal use** off makes their next
+connection ask again, and so does the person disconnecting the client under
+**Connected apps** on your tenant, which clears what was remembered; an MCP
+client is third-party, so it is listed there.
 
 Your tenant mints the application's registered audience. MCP clients send
 `resource` on the authorization and token requests, but it does not select or

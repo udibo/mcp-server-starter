@@ -29,6 +29,9 @@ const ENV_FILE = fileURLToPath(new URL("../.env", import.meta.url));
 
 async function run(url: string, statement: string): Promise<void> {
   const client = new Client({ connectionString: url });
+  client.on("error", (error) => {
+    process.stderr.write(`Postgres closed the test schema's setup connection. ${error.message}\n`);
+  });
   await client.connect();
   try {
     await client.query(statement);
