@@ -1,5 +1,6 @@
 import { once } from "node:events";
 import { Server } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { connect } from "node:net";
 import type { AddressInfo, Socket } from "node:net";
 import { setTimeout } from "node:timers/promises";
@@ -18,6 +19,14 @@ const PAST_THE_ADAPTER_DRAIN_MS = 750;
 const ANSWER_WAIT_MS = 10_000;
 const PARTIAL_LIMIT_BYTES = 16 * 1024;
 const SMALL_MAX_BYTES = 64 * 1024;
+const CANCELLATION_PREFIX_BYTES = 16 * 1024;
+
+interface BodyCancellation {
+  received: number;
+  complete: boolean;
+  locked: boolean;
+  used: boolean;
+}
 
 interface RawResponse {
   status: number;
@@ -146,8 +155,15 @@ function chunked(bytes: number): string {
   return `${bytes.toString(16)}\r\n${"a".repeat(bytes)}\r\n`;
 }
 
-function testApp(options?: UnreadBodyOptions): { app: Hono; handled: () => Promise<void> } {
+function testApp(options?: UnreadBodyOptions): {
+  app: Hono;
+  handled: () => Promise<void>;
+  cancellationStarted: () => Promise<number>;
+  cancelled: () => Promise<BodyCancellation>;
+} {
   let handled = Promise.withResolvers<void>();
+  let cancellationStarted = Promise.withResolvers<number>();
+  let cancelled = Promise.withResolvers<BodyCancellation>();
   const app = new Hono();
   app.use(receiveUnreadBody(options));
   app.get("/healthz", (c) => c.text("ok"));
@@ -167,9 +183,20 @@ function testApp(options?: UnreadBodyOptions): { app: Hono; handled: () => Promi
     return c.json({ error: "unauthorized" }, 401);
   });
   app.post("/cancelled", async (c) => {
-    for await (const chunk of c.req.raw.body ?? []) {
-      if (chunk.byteLength > 0) break;
+    const incoming = (c.env as { incoming: IncomingMessage }).incoming;
+    const body = c.req.raw.body;
+    let received = 0;
+    for await (const chunk of body ?? []) {
+      received += chunk.byteLength;
+      if (received === chunk.byteLength) cancellationStarted.resolve(received);
+      if (received >= CANCELLATION_PREFIX_BYTES) break;
     }
+    cancelled.resolve({
+      received,
+      complete: incoming.complete,
+      locked: body?.locked ?? false,
+      used: c.req.raw.bodyUsed,
+    });
     return c.json({ error: "payload_too_large" }, 413);
   });
   app.post(
@@ -182,6 +209,16 @@ function testApp(options?: UnreadBodyOptions): { app: Hono; handled: () => Promi
   );
   return {
     app,
+    cancellationStarted: async () => {
+      const bytes = await cancellationStarted.promise;
+      cancellationStarted = Promise.withResolvers<number>();
+      return bytes;
+    },
+    cancelled: async () => {
+      const result = await cancelled.promise;
+      cancelled = Promise.withResolvers<BodyCancellation>();
+      return result;
+    },
     handled: async () => {
       await handled.promise;
       handled = Promise.withResolvers<void>();
@@ -383,13 +420,21 @@ describe("receiveUnreadBody", () => {
     try {
       const total = 70 * 1024;
       client.write(head("POST", "/cancelled", { "content-length": total }));
-      client.write("a".repeat(16 * 1024));
+      client.write("a");
+      expect(await defaults.cancellationStarted()).toBe(1);
+      client.write("a".repeat(CANCELLATION_PREFIX_BYTES - 1));
+      expect(await defaults.cancelled()).toEqual({
+        received: CANCELLATION_PREFIX_BYTES,
+        complete: false,
+        locked: false,
+        used: true,
+      });
       expect(await client.response()).toMatchObject({
         status: 413,
         headers: { connection: "close" },
       });
       await setTimeout(PAST_THE_ADAPTER_DRAIN_MS);
-      client.write("a".repeat(total - 16 * 1024));
+      client.write("a".repeat(total - CANCELLATION_PREFIX_BYTES));
       expect(await client.closed()).toBe(true);
     } finally {
       client.destroy();
