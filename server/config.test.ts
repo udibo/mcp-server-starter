@@ -78,6 +78,21 @@ describe("readConfig", () => {
     ).toBe(`Cannot start: ${ISSUER_PROBLEM}; ${RESOURCE_PROBLEM}. See README.md.`);
   });
 
+  it("reports a configuration error for non-HTTP loopback URLs", () => {
+    expect(() =>
+      readConfig({
+        UDIBO_ISSUER: "ftp://localhost",
+        MCP_RESOURCE_URL: "https://mcp.example.com/mcp",
+        DATABASE_URL: "postgres://localhost/mcp_server",
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        name: "ConfigError",
+        message: expect.stringContaining("UDIBO_ISSUER"),
+      }),
+    );
+  });
+
   it("derives the origin, host and metadata URL from the resource URL", () => {
     expect(
       readConfig({
@@ -95,6 +110,20 @@ describe("readConfig", () => {
       databaseUrl: "postgres://db/mcp_server",
       port: 9000,
     });
+  });
+
+  it("accepts both port boundaries and rejects malformed ports on an otherwise usable configuration", () => {
+    const env = {
+      UDIBO_ISSUER: "https://tenant.example.com",
+      MCP_RESOURCE_URL: "https://mcp.example.com/mcp",
+      DATABASE_URL: "postgres://localhost/mcp_server",
+    };
+    for (const port of [1, 65_535]) {
+      expect(readConfig({ ...env, PORT: String(port) }).port).toBe(port);
+    }
+    for (const port of ["0", "1.5", "65536", "port"]) {
+      expect(refusal({ ...env, PORT: port })).toContain("PORT must be a port number");
+    }
   });
 
   it("listens on the default port when PORT is unset or blank", () => {

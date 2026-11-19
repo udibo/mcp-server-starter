@@ -57,16 +57,17 @@ export async function createTestSchema(base: string): Promise<TestSchema> {
   await run(base, `CREATE SCHEMA "${schema}"`);
   const url = new URL(base);
   url.searchParams.set("options", `-c search_path=${schema}`);
+  const drop = () => run(base, `DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
   const db = connect(url.toString());
   try {
     await migrateDatabase(db);
+  } catch (error) {
+    await drop();
+    throw error;
   } finally {
     await db.$client.end();
   }
-  return {
-    url: url.toString(),
-    drop: () => run(base, `DROP SCHEMA IF EXISTS "${schema}" CASCADE`),
-  };
+  return { url: url.toString(), drop };
 }
 
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {

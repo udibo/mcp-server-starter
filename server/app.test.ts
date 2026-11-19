@@ -7,8 +7,9 @@ import { setTimeout } from "node:timers/promises";
 
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 
 import {
   createJwtAccessTokenGenerator,
@@ -27,6 +28,7 @@ import { connect } from "./db/client.ts";
 import type { Database } from "./db/client.ts";
 import { rootCauseOf } from "./log.ts";
 import type { LogFields, ServerLog } from "./log.ts";
+import { ToolError } from "./tools/define.ts";
 import { TOOLS } from "./tools/mod.ts";
 
 const CLIENT_ID = "mcp-client";
@@ -388,13 +390,15 @@ describe("the MCP server", () => {
       headers: {
         origin: "https://client.example",
         "access-control-request-method": "GET",
-        "access-control-request-headers": "mcp-protocol-version",
+        "access-control-request-headers": "mcp-protocol-version, x-unadvertised",
       },
     });
     await preflight.body?.cancel();
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
-    expect(preflight.headers.get("access-control-allow-headers")).toContain("mcp-protocol-version");
+    expect(preflight.headers.get("access-control-allow-methods")).toBe("GET");
+    expect(preflight.headers.get("access-control-allow-headers")).toBe("mcp-protocol-version");
+    expect(preflight.headers.get("access-control-max-age")).toBe("600");
     expect(preflight.headers.get("access-control-allow-credentials")).toBeNull();
   });
 
@@ -641,6 +645,77 @@ describe("the MCP server", () => {
     ]);
   });
 
+  it("closes each stateless server after serving its request", async () => {
+    using close = vi.spyOn(McpServer.prototype, "close");
+    await toolNames(await tokenFor("quiet"));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives author-facing tool errors a distinct diagnostic name", () => {
+    expect(String(new ToolError("invalid cursor"))).toBe("ToolError: invalid cursor");
+  });
+
+  it("describes the note tools, their effects and their data shapes to an MCP client", async () => {
+    const response = await rpc(await tokenFor("writer", "org-a"), "tools/list");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("www-authenticate")).toBeNull();
+    const body = await response.json();
+    const note = {
+      type: "object",
+      properties: { id: { type: "string" }, text: { type: "string" } },
+      required: expect.arrayContaining(["id", "text"]),
+    };
+    expect(body.result.tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "team_notes",
+          title: expect.stringMatching(/\S/),
+          description: expect.stringContaining("nextCursor"),
+          annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+          inputSchema: expect.objectContaining({
+            properties: expect.objectContaining({
+              limit: expect.objectContaining({
+                description: expect.stringMatching(/\S/),
+                maximum: 200,
+              }),
+              cursor: expect.objectContaining({
+                description: expect.stringContaining("nextCursor"),
+              }),
+            }),
+          }),
+          outputSchema: expect.objectContaining({
+            properties: expect.objectContaining({
+              organizationId: expect.objectContaining({ type: "string" }),
+              notes: expect.objectContaining({ items: expect.objectContaining(note) }),
+            }),
+          }),
+        }),
+        expect.objectContaining({
+          name: "add_team_note",
+          title: expect.stringMatching(/\S/),
+          description: expect.stringMatching(/\S/),
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+          },
+          inputSchema: expect.objectContaining({
+            properties: expect.objectContaining({
+              text: expect.objectContaining({ minLength: 1, maxLength: 2000 }),
+            }),
+          }),
+          outputSchema: expect.objectContaining({
+            properties: expect.objectContaining({
+              organizationId: expect.objectContaining({ type: "string" }),
+              note: expect.objectContaining(note),
+            }),
+          }),
+        }),
+      ]),
+    );
+  });
+
   it("offers every registered tool to exactly the callers holding its permission", async () => {
     expect(TOOLS.length).toBeGreaterThan(0);
     for (const tool of TOOLS) {
@@ -687,7 +762,10 @@ describe("the MCP server", () => {
 
   it("writes a note into the caller's organization, where only its members read it", async () => {
     const text = `note ${randomUUID()}`;
-    const written = await callTool(await tokenFor("writer", "org-a"), "add_team_note", { text });
+    const written = await callTool(await tokenFor("writer", "org-a"), "add_team_note", {
+      text: `  ${text}  `,
+    });
+    expect(written.note).toMatchObject({ text });
     expect(written.organizationId).toBe("org-a");
 
     const own = await callTool(await tokenFor("reader"), "team_notes");
@@ -732,17 +810,18 @@ describe("the MCP server", () => {
 
   it("pages through an organization's notes with limit and cursor", async () => {
     const token = await tokenFor("pager");
-    for (const text of ["first", "second", "third"]) {
+    for (const text of ["first", "second", "third", "fourth"]) {
       await callTool(token, "add_team_note", { text });
     }
-    const page = await callTool(token, "team_notes", { limit: 2 });
+    const page = await callTool(token, "team_notes", { limit: 3 });
     expect((page.notes as { text: string }[]).map((note) => note.text)).toEqual([
       "first",
       "second",
+      "third",
     ]);
     expect(typeof page.nextCursor).toBe("string");
-    const rest = await callTool(token, "team_notes", { limit: 2, cursor: page.nextCursor });
-    expect((rest.notes as { text: string }[]).map((note) => note.text)).toEqual(["third"]);
+    const rest = await callTool(token, "team_notes", { limit: 1, cursor: page.nextCursor });
+    expect((rest.notes as { text: string }[]).map((note) => note.text)).toEqual(["fourth"]);
     expect(rest.nextCursor).toBeUndefined();
   });
 
@@ -881,6 +960,7 @@ describe("the MCP server", () => {
       expect(body).not.toContain("hunter2");
       expect(failing.errors.map((entry) => entry.message)).toEqual(["request failed"]);
       expect(String(failing.errors[0]?.error)).toContain("ECONNREFUSED");
+      expect(failing.errors[0]?.fields).toMatchObject({ method: "POST", path: "/mcp" });
     } finally {
       await failing.served.close();
       await failing.db.$client.end();

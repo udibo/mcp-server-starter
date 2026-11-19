@@ -21,8 +21,8 @@ export async function migrateDatabase(db: Database): Promise<void> {
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER, migrationsSchema: schema });
 }
 
-if (import.meta.main) {
-  const url = process.env.DATABASE_URL;
+/** Runs the migration command and closes its database pool on every outcome. */
+export async function runMigrations(url: string | undefined): Promise<void> {
   if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env (README.md).");
   const db = connect(url);
   try {
@@ -31,4 +31,8 @@ if (import.meta.main) {
   } finally {
     await db.$client.end();
   }
+}
+
+if (import.meta.main) {
+  await runMigrations(process.env.DATABASE_URL);
 }
