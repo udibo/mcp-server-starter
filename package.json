@@ -29,8 +29,8 @@
     "@types/pg": "8.23.1",
     "drizzle-kit": "1.0.0-rc.4",
     "oxfmt": "0.78.0",
-    "oxlint": "1.88.0",
-    "oxlint-tsgolint": "7.0.2004",
+    "oxlint": "1.93.0",
+    "oxlint-tsgolint": "7.0.2007",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
   },
