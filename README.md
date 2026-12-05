@@ -27,7 +27,12 @@ and each tool is offered only to a caller whose token carries its permission.
 - **Discovery for MCP clients.** A call with no token gets a `401` whose
   `WWW-Authenticate` challenge points at this server's protected resource
   metadata (RFC 9728), which names your tenant as the authorization server.
-- **Local token checks.** Access tokens are JWTs checked against your tenant's
+- **Tokens bound to this server.** You register the server as a protected
+  resource of your tenant, and the client names it as `resource`, so every
+  token it gets is a JWT whose audience is this server's URL and whose
+  permissions stay inside the ones the resource declares. A token your tenant
+  minted for another of its resources, or for no resource, is refused.
+- **Local token checks.** Access tokens are checked against your tenant's
   public keys: signature, token type, issuer, audience (this server's URL) and
   expiry, with no clock leeway. The `openid` scope is required, so a machine
   credential cannot call these person-facing tools.
@@ -41,7 +46,7 @@ and each tool is offered only to a caller whose token carries its permission.
   the body, and Host and Origin checks against DNS rebinding.
 
 Limit to know before you build: tokens are checked locally, so a person you
-remove keeps access until their token expires. Set the client application's
+remove keeps access until their token expires. Set the protected resource's
 access token lifetime to the longest window you would accept (below).
 
 ## What you need
@@ -64,18 +69,27 @@ Choose this server's canonical external URL, ending in `/mcp`, such as
    then **Members**, then **App roles** beside each person, and assign the role
    they should hold there. Membership alone carries no permission. A person
    holding only `notes:read` is offered only the read tool.
-4. **Developers → Applications → Create application** for your MCP client:
+4. **Developers → APIs and MCP servers → Register API**: the identifier is this
+   server's exact URL ending in `/mcp`, and its permissions are `notes:read`
+   and `notes:write`, the ones its tools need. A token for this server carries
+   only the person's permissions that the resource declares, so a permission
+   left off here is never offered a tool. Set the **access token lifetime** as
+   short as your customers' AI clients tolerate (10 minutes by default, at
+   most an hour): it is how long a person keeps access after you remove them.
+   Registering your tenant's first resource turns on checking for every
+   `resource` its clients send: one your tenant does not hold is refused with
+   `invalid_target`.
+5. **Developers → Applications → Create application** for your MCP client:
    third-party (the person approves a consent screen, on every sign-in because
-   the client is public), public (no client secret), grant `authorization_code`, **JWT** access tokens, audience equal to
-   this server's exact URL ending in `/mcp`, and the client's IP-loopback
-   callback as its redirect URI, including its path and any fixed query
-   parameters. Production applications accept an HTTP callback on `127.0.0.1`
-   or `[::1]` on any port; a `localhost` callback is not accepted there. Set
-   the **access token lifetime** as short as your customers' AI clients
-   tolerate: it is how long a person keeps access after you remove them.
-   Under **Organization at sign-in**, keep **Remember last used** and turn
-   **Allow personal use** off: this server answers only for an organization,
-   so nobody should connect as Personal.
+   the client is public), public (no client secret), grant
+   `authorization_code`, and the client's IP-loopback callback as its redirect
+   URI, including its path and any fixed query parameters. Production
+   applications accept an HTTP callback on `127.0.0.1` or `[::1]` on any port;
+   a `localhost` callback is not accepted there. Leave its audience empty and
+   its token format as it is: the resource decides both for this server's
+   tokens. Under **Organization at sign-in**, keep **Remember last used** and
+   turn **Allow personal use** off: this server answers only for an
+   organization, so nobody should connect as Personal.
 
 Give your MCP client its client ID and the scopes `openid profile`. It must use
 PKCE S256 and generate and verify OAuth state; the TypeScript SDK's OAuth
@@ -156,10 +170,13 @@ connection ask again, and so does the person disconnecting the client under
 **Connected apps** on your tenant, which clears what was remembered; an MCP
 client is third-party, so it is listed there.
 
-Your tenant mints the application's registered audience. MCP clients send
-`resource` on the authorization and token requests, but it does not select or
-narrow the token: register a separate application for another resource. Never
-pass this server's token onward to UserInfo, `/api/check` or another API.
+**The client names this server as its `resource`.** MCP clients send it on the
+authorization and token requests, taken from this server's metadata, and your
+tenant binds the token to it. One client application can connect to each of
+your tenant's resources this way: a token for one is refused by the others. A
+client that sends no `resource` gets a token not bound to this server, and
+this server refuses it. Never pass this server's token onward to UserInfo,
+`/api/check` or another API.
 
 ## Deploy it
 
@@ -180,10 +197,12 @@ them.
 
 **Revocation.** Local token checks do no revocation lookup: a person you remove
 from an organization, or whose role you change, keeps what their token says
-until it expires. A tenant answers token introspection only for a confidential
-application asking about its own tokens, and these belong to the MCP client's
-public application, so a shorter access token lifetime is the dial. Keep host
-clocks synchronized: the server allows no clock leeway.
+until it expires, at most the protected resource's access token lifetime (10
+minutes by default, an hour at most). A tenant answers token introspection only
+for a confidential application asking about its own tokens, and these belong to
+the MCP client's public application, so this server cannot introspect them
+yet; the resource's lifetime is the dial. Keep host clocks synchronized: the
+server allows no clock leeway.
 
 ## Test it
 
