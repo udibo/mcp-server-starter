@@ -69,7 +69,7 @@ Choose this server's canonical external URL, ending in `/mcp`, such as
    then **Members**, then **App roles** beside each person, and assign the role
    they should hold there. Membership alone carries no permission. A person
    holding only `notes:read` is offered only the read tool.
-4. **Developers → APIs and MCP servers → Register API**: the identifier is this
+4. **Developers → APIs and MCP → Register API**: the identifier is this
    server's exact URL ending in `/mcp`, and its permissions are `notes:read`
    and `notes:write`, the ones its tools need. A token for this server carries
    only the person's permissions that the resource declares, so a permission
@@ -198,11 +198,25 @@ them.
 **Revocation.** Local token checks do no revocation lookup: a person you remove
 from an organization, or whose role you change, keeps what their token says
 until it expires, at most the protected resource's access token lifetime (10
-minutes by default, an hour at most). A tenant answers token introspection only
-for a confidential application asking about its own tokens, and these belong to
-the MCP client's public application, so this server cannot introspect them
-yet; the resource's lifetime is the dial. Keep host clocks synchronized: the
-server allows no clock leeway.
+minutes by default, an hour at most). Keep host clocks synchronized: the server
+allows no clock leeway.
+
+If a disconnect or a removal must apply at once, introspect the token as well.
+Create a confidential application in your tenant for this server, name it under
+**Token introspection** on the server's page in **APIs and MCP servers** (or set
+`introspectionClientId` through the Management API), and ask your tenant about
+each token before you trust it:
+
+```bash
+curl -s https://<tenant-host>/api/oauth2/introspect \
+  -u "<introspection-client-id>:<introspection-client-secret>" \
+  -d token="<access-token>"
+```
+
+An active answer carries the token's `aud`, `permissions` and `connection_id`;
+a token that was revoked, has expired or is bound to another resource answers
+`{ "active": false }`. That is a call to your tenant on every request, so cache
+an active answer for no longer than you can tolerate a stale one.
 
 ## Test it
 

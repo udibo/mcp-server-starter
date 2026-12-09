@@ -11,9 +11,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 
+import { Scope } from "@udibo/oauth2/server";
 import {
-  createJwtAccessTokenGenerator,
   generateSigningKey,
+  jwtTokenGenerator,
   StaticSigningKeyProvider,
 } from "@udibo/oauth2/server/authorization";
 import type { SigningKey } from "@udibo/oauth2/server/authorization";
@@ -439,8 +440,8 @@ describe("the MCP server", () => {
 
   it("refuses a token whose organization id is empty, which names no customer", async () => {
     const withOrganization = (organizationId: string) =>
-      createJwtAccessTokenGenerator({
-        signingKeys: new StaticSigningKeyProvider(rotatedInKey),
+      jwtTokenGenerator({
+        signingKeys: new StaticSigningKeyProvider([rotatedInKey]),
         issuer: tenant.issuer,
         audience: resource,
         userClaims: () => ({
@@ -450,7 +451,12 @@ describe("the MCP server", () => {
           org_slug: "a",
           org_roles: [],
         }),
-      })({ id: CLIENT_ID }, { id: "reader" }, "openid", undefined, new Date(Date.now() + 60_000));
+      }).generateAccessToken({
+        client: { id: CLIENT_ID },
+        user: { id: "reader" },
+        scope: new Scope("openid"),
+        expiresAt: new Date(Date.now() + 60_000),
+      });
 
     const named = await rpc(await withOrganization("org-a"), "tools/list");
     await named.body?.cancel();
@@ -471,8 +477,8 @@ describe("the MCP server", () => {
 
   it("refuses a token at its signed expiry, allowing no clock leeway", async () => {
     const mint = (expiresAt: Date) =>
-      createJwtAccessTokenGenerator({
-        signingKeys: new StaticSigningKeyProvider(rotatedInKey),
+      jwtTokenGenerator({
+        signingKeys: new StaticSigningKeyProvider([rotatedInKey]),
         issuer: tenant.issuer,
         audience: resource,
         userClaims: () => ({
@@ -482,7 +488,12 @@ describe("the MCP server", () => {
           org_slug: "a",
           org_roles: [],
         }),
-      })({ id: CLIENT_ID }, { id: "reader" }, "openid", undefined, expiresAt);
+      }).generateAccessToken({
+        client: { id: CLIENT_ID },
+        user: { id: "reader" },
+        scope: new Scope("openid"),
+        expiresAt,
+      });
 
     const live = await rpc(await mint(new Date(Date.now() + 60_000)), "tools/list");
     await live.body?.cancel();

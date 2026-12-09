@@ -46,14 +46,14 @@ export const SERVER_INFO = { name: "team-notes", version: "1.0.0" } as const;
  * unexpected error answers a bare 500 and is logged, never shown.
  */
 export function createServerApp(config: Config, db: Database, log: ServerLog = DEFAULT_LOG): Hono {
-  const tokenService = new JwksTokenReader<{ id: string }, { id: string }>({
+  const tokenService = new JwksTokenReader<{ client: { id: string }; user: { id: string } }>({
     issuer: config.issuer,
     audience: config.resourceUrl,
     clockSkewSeconds: CLOCK_SKEW_SECONDS,
     getClient: (claims) => ({ id: String(claims.client_id) }),
     getUser: (claims) => ({ id: claims.sub }),
   });
-  const resourceServer = new HonoResourceServer<{ id: string }, { id: string }>({
+  const resourceServer = new HonoResourceServer<{ client: { id: string }; user: { id: string } }>({
     clockSkewSeconds: CLOCK_SKEW_SECONDS,
     resolve: () => ({ services: { tokenService } }),
   });
