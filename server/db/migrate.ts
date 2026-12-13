@@ -23,7 +23,10 @@ export async function migrateDatabase(db: Database): Promise<void> {
 
 /** Runs the migration command and closes its database pool on every outcome. */
 export async function runMigrations(url: string | undefined): Promise<void> {
-  if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env (README.md).");
+  if (!url)
+    throw new Error(
+      "DATABASE_URL is not set. Run pnpm env:init if .env is missing, then set DATABASE_URL in .env (README.md).",
+    );
   const db = connect(url);
   try {
     await migrateDatabase(db);

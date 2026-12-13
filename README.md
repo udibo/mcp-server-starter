@@ -9,6 +9,8 @@ Replace the notes with your product's data, keeping the two rules that make it
 safe: every query is scoped by the organization id the caller's token names,
 and each tool is offered only to a caller whose token carries its permission.
 
+[Set up your tenant](#set-up-your-tenant) · [Run locally](#run-it) · [Make it yours](#make-it-yours) · [Walkthrough](https://www.udibo.com/docs/identity/mcp-server-template)
+
 ## What you get
 
 - **Tools offered by permission.** Each request builds its own MCP server
@@ -52,8 +54,9 @@ access token lifetime to the longest window you would accept (below).
 ## What you need
 
 - Node.js 26 and pnpm.
-- A Postgres database. The official `postgres` container image runs one
-  locally; `.env.example` points at `postgres:postgres@localhost:5432`.
+- A Postgres database. With Postgres running locally, use
+  `createdb -h localhost -U postgres mcp_server` once or point `DATABASE_URL`
+  at an existing empty database. The example uses `postgres:postgres@localhost:5432`.
 - A Udibo Identity tenant. [udibo.com](https://www.udibo.com) shows how to get
   one.
 
@@ -99,7 +102,14 @@ provider supports `state()` but makes it optional, so configure it.
 
 ```bash
 pnpm install --frozen-lockfile
-cp .env.example .env    # then fill it in
+pnpm env:init
+```
+
+`pnpm env:init` creates `.env` from `.env.example` and leaves an existing
+file untouched. Check `DATABASE_URL` and fill in the tenant
+settings below before starting the server. Keep `.env` out of Git.
+
+```bash
 pnpm db:migrate
 pnpm dev                # http://127.0.0.1:8010/mcp
 ```

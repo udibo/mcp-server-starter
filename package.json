@@ -5,6 +5,7 @@
   "description": "A stateless MCP server that offers each person only the tools their permissions in their organization allow, signing them in through Udibo Identity: the MCP TypeScript SDK on Hono, Postgres and drizzle.",
   "type": "module",
   "scripts": {
+    "env:init": "node init-env.ts",
     "dev": "node --env-file-if-exists=.env --watch server/index.ts",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "typecheck": "tsc -b",
