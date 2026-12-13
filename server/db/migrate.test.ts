@@ -52,7 +52,7 @@ it("names the missing database setting before opening a pool", async () => {
     throw new Error("The command tried to open a pool without a database URL.");
   });
   await expect(runMigrations(undefined)).rejects.toThrow(
-    "DATABASE_URL is not set. Copy .env.example to .env (README.md).",
+    "DATABASE_URL is not set. Run pnpm env:init if .env is missing, then set DATABASE_URL in .env (README.md).",
   );
   expect(open).not.toHaveBeenCalled();
 });
