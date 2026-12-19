@@ -850,8 +850,8 @@ packages:
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
-  '@simplewebauthn/server@14.2.0':
-    resolution: {integrity: sha512-PxdSgEtVECr8UVuPMuH5h8dfbywrd8uw+daU/q8mx/Aoxr2dLmd/PIIuXmf9t4gKBKlDn6hX4DfsBTsVF03AjQ==}
+  '@simplewebauthn/server@14.2.1':
+    resolution: {integrity: sha512-SXV9oOVsVoS22waxI5QvOVjUSZ+n7BTIbbMkl2MoAJ2D+EoCLaTUOVm454wVScLDmu//H3SpNfvDWrwZfsM2eA==}
     engines: {node: '>=22.0.0'}
 
   '@types/chai@5.2.3':
@@ -2352,7 +2352,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.2': {}
 
-  '@simplewebauthn/server@14.2.0':
+  '@simplewebauthn/server@14.2.1':
     dependencies:
       '@hexagon/base64': 1.1.28
       '@levischuck/tiny-cbor': 0.2.13
@@ -2449,7 +2449,7 @@ snapshots:
   '@udibo/oauth2@0.104.3(hono@4.13.18)(vitest@5.1.0(@types/node@26.6.6)(vite@8.4.4(@types/node@26.6.6)(jiti@2.7.0)))':
     dependencies:
       '@hono/node-server': 2.1.8(hono@4.13.18)
-      '@simplewebauthn/server': 14.2.0
+      '@simplewebauthn/server': 14.2.1
       '@udibo/http-error': 0.13.1
     optionalDependencies:
       hono: 4.13.18
