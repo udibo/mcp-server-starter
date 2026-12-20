@@ -11,7 +11,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 
-import { Scope } from "@udibo/oauth2/server";
+import { Secret, Scope } from "@udibo/oauth2/server";
 import {
   generateSigningKey,
   jwtTokenGenerator,
@@ -458,10 +458,12 @@ describe("the MCP server", () => {
         expiresAt: new Date(Date.now() + 60_000),
       });
 
-    const named = await rpc(await withOrganization("org-a"), "tools/list");
+    const named = await rpc(Secret.from(await withOrganization("org-a")).expose(), "tools/list");
     await named.body?.cancel();
     expect(named.status, "the same token naming an organization is admitted").toBe(200);
-    const { status, body } = await refusal(await rpc(await withOrganization(""), "tools/list"));
+    const { status, body } = await refusal(
+      await rpc(Secret.from(await withOrganization("")).expose(), "tools/list"),
+    );
     expect(
       status,
       "an empty org_id is still a claim, so the guard must test the id and not the organization object",
@@ -495,12 +497,18 @@ describe("the MCP server", () => {
         expiresAt,
       });
 
-    const live = await rpc(await mint(new Date(Date.now() + 60_000)), "tools/list");
+    const live = await rpc(
+      Secret.from(await mint(new Date(Date.now() + 60_000))).expose(),
+      "tools/list",
+    );
     await live.body?.cancel();
     expect(live.status, "the tenant publishes this key, so the refusal below is the expiry's").toBe(
       200,
     );
-    const expired = await rpc(await mint(new Date(Date.now() - 5_000)), "tools/list");
+    const expired = await rpc(
+      Secret.from(await mint(new Date(Date.now() - 5_000))).expose(),
+      "tools/list",
+    );
     await expired.body?.cancel();
     expect(expired.status).toBe(401);
   });
