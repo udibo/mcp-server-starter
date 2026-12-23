@@ -72,7 +72,7 @@ Choose this server's canonical external URL, ending in `/mcp`, such as
    then **Members**, then **App roles** beside each person, and assign the role
    they should hold there. Membership alone carries no permission. A person
    holding only `notes:read` is offered only the read tool.
-4. **Developers → APIs and MCP → Register API**: the identifier is this
+4. **Build → Your APIs → Register API**: the identifier is this
    server's exact URL ending in `/mcp`, and its permissions are `notes:read`
    and `notes:write`, the ones its tools need. A token for this server carries
    only the person's permissions that the resource declares, so a permission
@@ -213,7 +213,7 @@ allows no clock leeway.
 
 If a disconnect or a removal must apply at once, introspect the token as well.
 Create a confidential application in your tenant for this server, name it under
-**Token introspection** on the server's page in **APIs and MCP servers** (or set
+**Token introspection** on the server's page in **Your APIs** (or set
 `introspectionClientId` through the Management API), and ask your tenant about
 each token before you trust it:
 
