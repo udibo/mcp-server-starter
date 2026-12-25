@@ -12,6 +12,7 @@ import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { z } from "zod";
 
+import type { CallApi } from "../api-client.ts";
 import type { ServerLog } from "../log.ts";
 
 /** What a tool's handler knows about the request it answers. */
@@ -23,6 +24,8 @@ export interface ToolContext {
   userId: string;
   /** The application the token was issued to: which AI client is calling. */
   clientId: string;
+  /** Calls your own API as this person. Only for a tool that sets `callsApi`. */
+  callApi: CallApi;
   /** This request's id, the reference a failed call reports and logs. */
   requestId: string;
   /** Where a failure the caller is not told about is logged. */
@@ -39,6 +42,8 @@ export interface ToolDefinition<Input extends z.ZodObject, Output extends z.ZodO
   name: string;
   /** The permission a token must carry for this tool to exist for it. */
   permission: string;
+  /** Set when the handler uses `callApi`, so the tool is offered only once `API_RESOURCE_URL` is set. */
+  callsApi?: true;
   title: string;
   description: string;
   inputSchema: Input;

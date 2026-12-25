@@ -78,6 +78,9 @@ async function serveMcp(
     UDIBO_ISSUER: issuer,
     MCP_RESOURCE_URL: resource,
     DATABASE_URL: databaseUrl,
+    API_RESOURCE_URL: "http://127.0.0.1:9/unused",
+    UDIBO_CLIENT_ID: "unused",
+    UDIBO_CLIENT_SECRET: "unused",
   });
   const db = connect(databaseUrl, log.error);
   handler = createServerApp(config, db, log).fetch;
