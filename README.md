@@ -43,6 +43,12 @@ and each tool is offered only to a caller whose token carries its permission.
   tool, organization and person, and never the arguments.
 - **A record of who wrote what.** A note a tool writes records the person and
   the AI client whose token wrote it.
+- **Your own API, called for the person asking.** Optional: the `open_tasks`
+  tool reads from an API you already run. The server never passes on the token
+  it received. Your tenant trades it for one bound to your API, naming this
+  server as the party acting and carrying no more than the person's token does,
+  and bound to a key only the running server holds, so a copy of that token
+  alone calls nothing (_Call your own API_).
 - **Production pieces.** `/healthz` and `/readyz` for probes, request logs with
   query values redacted, a 1 MiB request limit enforced before anything reads
   the body, and Host and Origin checks against DNS rebinding.
@@ -57,8 +63,8 @@ access token lifetime to the longest window you would accept (below).
 - A Postgres database. With Postgres running locally, use
   `createdb -h localhost -U postgres mcp_server` once or point `DATABASE_URL`
   at an existing empty database. The example uses `postgres:postgres@localhost:5432`.
-- A Udibo Identity tenant. [udibo.com](https://www.udibo.com) shows how to get
-  one.
+- A Udibo Identity tenant. [Create an account](https://www.udibo.com/create-account),
+  then create a tenant from the dashboard.
 
 ## Set up your tenant
 
@@ -66,9 +72,9 @@ Choose this server's canonical external URL, ending in `/mcp`, such as
 `https://notes.example.com/mcp`. In your tenant's dashboard
 (`/identity/{tenantId}`):
 
-1. **Access control → Permissions**: register `notes:read` and `notes:write`.
-2. **Access control → Roles**: create roles carrying them.
-3. **Directory → Organizations**: for each customer, open the organization,
+1. **Access → Permissions**: register `notes:read` and `notes:write`.
+2. **Access → Roles**: create roles carrying them.
+3. **People → Organizations**: for each customer, open the organization,
    then **Members**, then **App roles** beside each person, and assign the role
    they should hold there. Membership alone carries no permission. A person
    holding only `notes:read` is offered only the read tool.
@@ -82,7 +88,7 @@ Choose this server's canonical external URL, ending in `/mcp`, such as
    Registering your tenant's first resource turns on checking for every
    `resource` its clients send: one your tenant does not hold is refused with
    `invalid_target`.
-5. **Developers → Applications → Create application** for your MCP client:
+5. **Build → Applications → Create application** for your MCP client:
    third-party (the person approves a consent screen, on every sign-in because
    the client is public), public (no client secret), grant
    `authorization_code`, and the client's IP-loopback callback as its redirect
@@ -90,13 +96,46 @@ Choose this server's canonical external URL, ending in `/mcp`, such as
    applications accept an HTTP callback on `127.0.0.1` or `[::1]` on any port;
    a `localhost` callback is not accepted there. Leave its audience empty and
    its token format as it is: the resource decides both for this server's
-   tokens. Under **Organization at sign-in**, keep **Remember last used** and
-   turn **Allow personal use** off: this server answers only for an
+   tokens. Under **Who signs in?**, choose **Only members of an
+   organization**: this server answers only for an
    organization, so nobody should connect as Personal.
 
 Give your MCP client its client ID and the scopes `openid profile`. It must use
 PKCE S256 and generate and verify OAuth state; the TypeScript SDK's OAuth
 provider supports `state()` but makes it optional, so configure it.
+
+### Call your own API
+
+Skip this and the server runs with its two notes tools. To offer `open_tasks`
+as well, which reads `GET {API_RESOURCE_URL}/tasks` for the person asking:
+
+1. **Access → Permissions**: register `tasks:read`, add it to a role
+   and to this server's permissions in **Your APIs**.
+2. **Build → Your APIs → Register API**: your API, with its exact URL as the
+   identifier and the permission `tasks:read`. A token for it carries only
+   permissions both resources declare.
+3. **Build → Applications → Create application** for this server: choose
+   **Server web app**, first-party and confidential. Under **More settings**,
+   leave **Token exchange** as the only grant and set the access token format
+   to **Opaque**, because an application whose own tokens are JWTs can't
+   exchange. Then create a secret on its **Credentials** tab.
+4. Edit this server's page in **Your APIs** and choose that application under
+   **Token introspection**. No other application can exchange this server's
+   tokens.
+5. Set `API_RESOURCE_URL` to the API's identifier, and `UDIBO_CLIENT_ID` and
+   `UDIBO_CLIENT_SECRET` to the application's. Set all three or none.
+
+Your API must check what it receives: that the token is your tenant's and
+bound to the API, that the request carries a proof from the key the token is
+bound to (DPoP), that `act` names this server's application, and that its
+`permissions` include the one the route needs. Scope every query to the token's
+`org_id`, never its slug: the token answers for one customer. `test/api.ts` is a
+working one on Hono in a few lines, which the tests run against. Give it a
+replay store its instances share before you run more than one.
+
+Your API accepts a token until it expires, no later than the one the person's
+AI client holds. Disconnecting that client ends both at your tenant, so the
+next exchange is refused.
 
 ## Run it
 
@@ -114,12 +153,15 @@ pnpm db:migrate
 pnpm dev                # http://127.0.0.1:8010/mcp
 ```
 
-| Variable           | Value                                                                  |
-| ------------------ | ---------------------------------------------------------------------- |
-| `UDIBO_ISSUER`     | Your tenant's origin, `https://<tenant-id>.udibo.com`                  |
-| `MCP_RESOURCE_URL` | This server's canonical URL ending in `/mcp`, and its tokens' audience |
-| `DATABASE_URL`     | The Postgres this server keeps its customers' notes in                 |
-| `PORT`             | Optional. Where the server listens; `8010` by default                  |
+| Variable              | Value                                                                  |
+| --------------------- | ---------------------------------------------------------------------- |
+| `UDIBO_ISSUER`        | Your tenant's origin, `https://<tenant-id>.udibo.com`                  |
+| `MCP_RESOURCE_URL`    | This server's canonical URL ending in `/mcp`, and its tokens' audience |
+| `DATABASE_URL`        | The Postgres this server keeps its customers' notes in                 |
+| `API_RESOURCE_URL`    | Optional. Your own API, as registered under **Your APIs**              |
+| `UDIBO_CLIENT_ID`     | With `API_RESOURCE_URL`: this server's own application                 |
+| `UDIBO_CLIENT_SECRET` | With `API_RESOURCE_URL`: that application's secret                     |
+| `PORT`                | Optional. Where the server listens; `8010` by default                  |
 
 Every value is checked at startup; a missing or invalid one stops the boot with
 one `Cannot start:` line naming each of them. Plain HTTP URLs are accepted only
@@ -186,7 +228,7 @@ tenant binds the token to it. One client application can connect to each of
 your tenant's resources this way: a token for one is refused by the others. A
 client that sends no `resource` gets a token not bound to this server, and
 this server refuses it. Never pass this server's token onward to UserInfo,
-`/api/check` or another API.
+`/api/check` or another API: exchange it, as `server/api-client.ts` does.
 
 ## Deploy it
 
@@ -239,7 +281,8 @@ The tests create a throwaway `test_<hex>` schema in the Postgres
 it afterwards. They run the server against a stand-in tenant from
 `@udibo/oauth2/testing` and cover each tool's permission, the organization
 scope, the audience, scope, expiry, Host, Origin and method checks, the body
-limit, paging, the error answer and its log line, and the probes. One test
+limit, paging, the error answer and its log line, the probes, and the calls to
+your own API, with a stand-in for it. One test
 walks `TOOLS`, so a tool you add is covered the day you add it. `pnpm check`
 runs the linter, the formatter check and the type checker.
 
@@ -260,6 +303,9 @@ runs the linter, the formatter check and the type checker.
   handler, and list it in `TOOLS` in `server/tools/mod.ts`. The handler gets
   the organization, the person, the AI client and the database; throw
   `ToolError` for a failure the caller should read.
+- **Call your API from a tool** by setting `callsApi: true` and reading a path
+  with `callApi("tasks")`, as `server/tools/open-tasks.ts` does. The token is
+  exchanged once per request and never kept for another person's.
 - **Keep** the resource server and the organization guard in `server/app.ts`,
   the per-request MCP server built from `TOOLS`, the Host and Origin checks with
   the probes and metadata where they sit relative to them, the body limit ahead

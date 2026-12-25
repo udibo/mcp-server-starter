@@ -21,6 +21,7 @@ import { HonoResourceServer } from "@udibo/oauth2/hono/resource-server";
 import { InsufficientPermissionsError } from "@udibo/oauth2/server";
 import { JwksTokenReader } from "@udibo/oauth2/server/resource";
 
+import { apiCaller, NO_API } from "./api-client.ts";
 import { RESOURCE_METADATA_PATH } from "./config.ts";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
@@ -57,6 +58,9 @@ export function createServerApp(config: Config, db: Database, log: ServerLog = D
     clockSkewSeconds: CLOCK_SKEW_SECONDS,
     resolve: () => ({ services: { tokenService } }),
   });
+
+  const callApiFor = config.api && apiCaller(config.issuer, config.api);
+  const tools = TOOLS.filter((tool) => config.api !== undefined || !tool.callsApi);
 
   const app = new Hono();
   app.use(receiveUnreadBody());
@@ -139,7 +143,7 @@ export function createServerApp(config: Config, db: Database, log: ServerLog = D
   app.use("/mcp", resourceServer.protect("openid"));
   app.use("/mcp", async (c, next) => {
     const { authorization } = resourceServer.getContext(c);
-    const granted = TOOLS.some((tool) => authorization.permissions.has(tool.permission));
+    const granted = tools.some((tool) => authorization.permissions.has(tool.permission));
     if (!granted) {
       return resourceServer.handleAuthError(
         new InsufficientPermissionsError("Requires the permission of at least one tool"),
@@ -160,17 +164,18 @@ export function createServerApp(config: Config, db: Database, log: ServerLog = D
   });
 
   app.post("/mcp", async (c) => {
-    const { authorization, client, user } = resourceServer.getContext(c);
+    const { authorization, client, token, user } = resourceServer.getContext(c);
     const context = {
       db,
       organizationId: authorization.organization?.id ?? "",
       userId: user?.id ?? "",
       clientId: client.id,
+      callApi: callApiFor?.(token.accessToken) ?? NO_API,
       requestId: randomUUID(),
       log,
     };
     const server = new McpServer(SERVER_INFO);
-    for (const tool of TOOLS) {
+    for (const tool of tools) {
       if (authorization.permissions.has(tool.permission)) {
         registerTool(server, tool, context);
       }

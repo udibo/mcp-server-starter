@@ -108,8 +108,42 @@ describe("readConfig", () => {
       host: "mcp.example.com",
       resourceMetadataUrl: "https://mcp.example.com/.well-known/oauth-protected-resource/mcp",
       databaseUrl: "postgres://db/mcp_server",
+      api: undefined,
       port: 9000,
     });
+  });
+
+  it("reads the API this server calls exactly as registered, and needs all of its settings or none", () => {
+    const base = {
+      UDIBO_ISSUER: "https://tenant.udibo.com",
+      MCP_RESOURCE_URL: "https://mcp.example.com/mcp",
+      DATABASE_URL: "postgres://db/mcp_server",
+    };
+    const api = {
+      API_RESOURCE_URL: "https://api.example.com",
+      UDIBO_CLIENT_ID: "mcp-server",
+      UDIBO_CLIENT_SECRET: "secret",
+    };
+    expect(readConfig({ ...base, ...api }).api).toEqual({
+      resourceUrl: "https://api.example.com",
+      clientId: "mcp-server",
+      clientSecret: "secret",
+    });
+    expect(
+      readConfig({ ...base, API_RESOURCE_URL: "", UDIBO_CLIENT_ID: " ", UDIBO_CLIENT_SECRET: "" })
+        .api,
+    ).toBeUndefined();
+    for (const [name, value] of Object.entries(api)) {
+      const missing = Object.keys(api).filter((other) => other !== name);
+      expect(refusal({ ...base, [name]: value })).toBe(
+        `Cannot start: missing ${missing.join(", ")}. See README.md.`,
+      );
+    }
+    for (const url of ["http://api.example.com", "https://api.example.com/v1?a=b", "not a url"]) {
+      expect(refusal({ ...base, ...api, API_RESOURCE_URL: url })).toContain(
+        "API_RESOURCE_URL must be your API's HTTPS URL",
+      );
+    }
   });
 
   it("accepts both port boundaries and rejects malformed ports on an otherwise usable configuration", () => {
