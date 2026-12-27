@@ -18,7 +18,6 @@ const PAST_THE_ADAPTER_DRAIN_MS = 750;
 /** How long a test waits for an answer before it records none. */
 const ANSWER_WAIT_MS = 10_000;
 const PARTIAL_LIMIT_BYTES = 16 * 1024;
-const SMALL_MAX_BYTES = 64 * 1024;
 const CANCELLATION_PREFIX_BYTES = 16 * 1024;
 
 interface BodyCancellation {
@@ -242,14 +241,14 @@ async function close(server: Server): Promise<void> {
 
 describe("receiveUnreadBody", () => {
   const defaults = testApp();
-  const small = testApp({ maxBytes: SMALL_MAX_BYTES, maxWaitMs: 60_000 });
   const brief = testApp({ maxWaitMs: 300 });
-  const apps = { defaults, small, brief };
+  const patient = testApp({ maxWaitMs: 6 * ANSWER_WAIT_MS });
+  const apps = { defaults, brief, patient };
   const servers: Server[] = [];
-  const ports = { defaults: 0, small: 0, brief: 0 };
+  const ports = { defaults: 0, brief: 0, patient: 0 };
 
   beforeAll(async () => {
-    for (const name of ["defaults", "small", "brief"] as const) {
+    for (const name of ["defaults", "brief", "patient"] as const) {
       const server = await listen(apps[name].app);
       servers.push(server);
       ports[name] = (server.address() as AddressInfo).port;
@@ -324,36 +323,15 @@ describe("receiveUnreadBody", () => {
     }
   });
 
-  it("answers at once when the body is declared over maxBytes, and leaves the adapter to keep the connection", async () => {
-    const client = await connection("small");
+  it("answers at once when the body is declared over MAX_UNREAD_BODY_BYTES, and leaves the adapter to close its connection", async () => {
+    const client = await connection("patient");
     try {
-      const total = 8 * SMALL_MAX_BYTES;
-      client.write(head("POST", "/refuse", { "content-length": total }));
+      client.write(head("POST", "/refuse", { "content-length": MAX_UNREAD_BODY_BYTES + 1 }));
       expect(await client.response()).toMatchObject({
         status: 401,
         headers: { connection: "keep-alive" },
       });
-      client.write("a".repeat(total));
-      client.write(head("GET", "/healthz"));
-      expect(await client.response()).toMatchObject({ status: 200, body: "ok" });
-    } finally {
-      client.destroy();
-    }
-  });
-
-  it("answers once an undeclared body runs past maxBytes, and keeps the connection while the rest arrives", async () => {
-    const client = await connection("small");
-    try {
-      client.write(head("POST", "/refuse", { "transfer-encoding": "chunked" }));
-      client.write(chunked(SMALL_MAX_BYTES + 1));
-      expect(await client.response()).toMatchObject({
-        status: 401,
-        headers: { connection: "keep-alive" },
-      });
-      client.write(chunked(8 * SMALL_MAX_BYTES));
-      client.write("0\r\n\r\n");
-      client.write(head("GET", "/healthz"));
-      expect(await client.response()).toMatchObject({ status: 200, body: "ok" });
+      expect(await client.closed()).toBe(true);
     } finally {
       client.destroy();
     }
@@ -441,8 +419,8 @@ describe("receiveUnreadBody", () => {
     }
   });
 
-  it("says it will close the connection when an undeclared body runs past maxBytes where it stops discarding", async () => {
-    const client = await connection("defaults");
+  it("says it will close the connection when an undeclared body runs past MAX_UNREAD_BODY_BYTES, where it stops discarding", async () => {
+    const client = await connection("patient");
     try {
       client.write(head("POST", "/refuse", { "transfer-encoding": "chunked" }));
       client.write(chunked(MAX_UNREAD_BODY_BYTES + 1));

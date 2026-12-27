@@ -9,11 +9,11 @@ import { MAX_UNREAD_BODY_BYTES, receiveUnreadBody } from "./unread-body.ts";
 
 vi.mock("node:timers/promises", { spy: true });
 
-function serve(body: ReadableStream<Uint8Array>, maxBytes: number, length?: number) {
+function serve(body: ReadableStream<Uint8Array>, length?: number) {
   const incoming = new IncomingMessage(new Socket());
   if (length !== undefined) incoming.headers["content-length"] = String(length);
   const app = new Hono();
-  app.use(receiveUnreadBody({ maxBytes, maxWaitMs: 100 }));
+  app.use(receiveUnreadBody({ maxWaitMs: 100 }));
   app.post("/", (c) => c.text("ok"));
   const request = new Request("http://localhost", {
     method: "POST",
@@ -30,7 +30,7 @@ it("reads through the exact declared limit, releases the reader and cancels its 
       controller.close();
     },
   });
-  const response = await serve(body, 3, 3);
+  const response = await serve(body, MAX_UNREAD_BODY_BYTES);
   expect(response.headers.get("connection")).toBe("close");
   expect(body.locked).toBe(false);
   expect(vi.mocked(setTimeout).mock.lastCall?.[2]?.signal?.aborted).toBe(true);
@@ -54,7 +54,7 @@ it("continues reading at the absolute cap and releases the reader at the end of 
     },
     { highWaterMark: 0 },
   );
-  await serve(body, MAX_UNREAD_BODY_BYTES);
+  await serve(body);
   expect(reachedEnd).toBe(true);
   expect(body.locked).toBe(false);
 });
@@ -65,7 +65,7 @@ it("releases a failed reader and returns the route response", async () => {
       controller.error(new Error("stream closed"));
     },
   });
-  const response = await serve(body, 8);
+  const response = await serve(body);
   expect([response.status, await response.text(), response.headers.get("connection")]).toEqual([
     200,
     "ok",
